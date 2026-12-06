@@ -1,0 +1,579 @@
+// All portfolio content lives here, so the game and the plain view read from one place.
+
+export const profile = {
+  name: 'Akhilesh Damke',
+  title: 'AIML Engineer & Researcher',
+  tagline: 'Designing and engineering intelligent AI systems that turn data into real-world impact.',
+  // The Academy of Knowledge. Each entry can also take `coursework` and `achievements`
+  // (lists of short strings), shown in its tome when filled in.
+  education: [
+    {
+      degree: 'B.Tech Computer Science with Data Science Specialization',
+      institution: 'D. Y. Patil College of Engineering & Technology, Kolhapur',
+      year: '2025',
+    },
+    { degree: 'HSC', institution: 'Kendriya Vidyalaya (KV), Nagpur', year: '2021' },
+    { degree: 'SSC', institution: 'Bharti Krishna Vidhya Vihar, Nagpur', year: '2019' },
+  ],
+  certifications: [
+    {
+      title: 'AWS Academy Graduate — Machine Learning Foundations',
+      institution: 'Amazon Web Services (AWS)',
+      year: '2023',
+      link: 'https://www.credly.com/badges/d325a367-bf73-4259-b36d-8697c71c42b4',
+    },
+    {
+      title: 'Google Foundations: Data, Data, Everywhere',
+      institution: 'Coursera',
+      year: '2023',
+      link: 'https://coursera.org/verify/KYSL98NB74FL',
+    },
+    {
+      title: 'AWS Academy Graduate — Data Analytics',
+      institution: 'Amazon Web Services (AWS)',
+      year: '2023',
+      link: 'https://www.credly.com/badges/62d62924-04d1-4183-88b6-10c984de7468/public_url',
+    },
+  ],
+  research: [
+    {
+      title: 'A No-Code, Drag and Drop Platform for Building Customizable Business Chatbots',
+      institution: 'D. Y. Patil College of Engineering & Technology, Kolhapur',
+      year: '2025',
+      link: 'https://ijcrt.org/viewfull.php?&p_id=IJCRT2505387',
+    },
+  ],
+  // Shown at the bonfire. DRAFT: rewrite bio, focus and objectives in your own words.
+  bio: [
+    'I build AI systems end to end: the models, the data pipelines that feed them and the backends that put them in front of people.',
+    'Most recently I was a Data Engineer at Katalyse AI, after a software engineering internship there. Before that I did research at IIT Bombay and published a paper on a no-code chatbot builder.',
+  ],
+  focus: ['LLM systems and RAG', 'AI agents and automation', 'Data engineering for ML', 'Computer vision'],
+  objectives: 'To build AI products that hold up in production, and to keep doing research alongside them.',
+  quote:
+    'An engineer wandering through the unknown, building machines, experimenting with intelligence and creating things that should not exist.',
+  interests: ['Music', 'Marvel Rivals', 'Volleyball', 'AI & Human Behavior', 'Beaches', 'Souls-like Games'],
+  links: {
+    email: 'akhileshdamke7860@gmail.com',
+    github: 'https://github.com/autumn0w0',
+    linkedin: 'https://www.linkedin.com/in/akhilesh-damke/',
+    resume: '/resume.pdf',
+  },
+  whySnorlax: [
+    "Snorlax has been my favorite Pokémon since childhood. There's something about its calm, steady nature that I've always connected with — it stays relaxed, focused, and doesn't overcomplicate things.",
+    "I relate to that mindset a lot. I like working at my own pace, staying focused, enjoying simple things like good food and proper rest, and not stressing over noise that doesn't matter. For me, Snorlax is a reminder to stay calm, do the work, and let results speak.",
+  ],
+};
+
+// The Forge of Creation: each skill area is a piece of gear.
+export const skills = [
+  {
+    key: 'longsword',
+    name: 'Gradient Longsword',
+    type: 'Longsword',
+    domain: 'Machine Learning',
+    flavor: 'A balanced blade. It grows keener with every epoch.',
+    description:
+      'Designing, training, and evaluating machine learning models to solve real-world problems with a strong focus on performance, robustness, and deployment readiness.',
+    tools: ['Scikit-learn', 'XGBoost'],
+  },
+  {
+    key: 'greatsword',
+    name: 'Layered Greatsword',
+    type: 'Greatsword',
+    domain: 'Deep Learning',
+    flavor: 'Heavy, many-layered steel. Slow to forge, devastating once trained.',
+    description:
+      'Building neural network architectures including CNNs, RNNs, and Transformers for computer vision, sequence modeling, and representation learning.',
+    tools: ['PyTorch', 'TensorFlow', 'Keras'],
+    related: ['pneumonia'],
+  },
+  {
+    key: 'staff',
+    name: 'Staff of Retrieval',
+    type: 'Catalyst',
+    domain: 'Generative AI & LLMs',
+    flavor: 'Channels the knowledge of a thousand tomes, and cites its sources.',
+    description:
+      'Developing LLM-based systems using prompt engineering, vector databases, and RAG pipelines to create intelligent, context-aware applications.',
+    tools: ['Hugging Face', 'LangChain', 'LlamaIndex', 'OpenAI API', 'Anthropic API', 'FAISS', 'Weaviate'],
+  },
+  {
+    key: 'bow',
+    name: "Analyst's Longbow",
+    type: 'Bow',
+    domain: 'Data Science & Analytics',
+    flavor: 'Finds the signal from very far away.',
+    description:
+      'Analyzing and modeling complex datasets to extract insights, build predictive systems, and support data-driven decision making.',
+    tools: ['Pandas', 'NumPy', 'Matplotlib', 'Seaborn', 'Plotly'],
+    related: ['pulseboard'],
+  },
+  {
+    key: 'maul',
+    name: 'Pipeline Maul',
+    type: 'Great Hammer',
+    domain: 'Data Engineering',
+    flavor: 'Not elegant. Moves an enormous amount of data anyway.',
+    description:
+      'Designing efficient data pipelines, storage layers, and processing workflows to handle structured and unstructured data at scale.',
+    tools: ['MongoDB', 'PostgreSQL', 'Redis'],
+  },
+  {
+    key: 'shield',
+    name: 'Gateway Chakram',
+    type: 'Chakram',
+    domain: 'Backend & APIs',
+    flavor: 'Every request goes out. Every response comes back.',
+    description:
+      'Engineering scalable backend services and APIs using Python and FastAPI to support AI workflows, analytics, and production systems.',
+    tools: ['FastAPI', 'Node.js', 'REST APIs'],
+  },
+  {
+    key: 'armor',
+    name: "Builder's Twin Daggers",
+    type: 'Twin Daggers',
+    domain: 'AI Products & Systems',
+    flavor: 'One blade for the model, one for the product. They strike together.',
+    description:
+      'Building end-to-end AI-powered products by combining models, data, systems, and UX into impactful, production-ready solutions.',
+    tools: ['Docker', 'AWS', 'MLflow', 'Git', 'GitHub'],
+  },
+  {
+    key: 'tome',
+    name: "Experimenter's Tome",
+    type: 'Tome',
+    domain: 'Research & Experimentation',
+    flavor: 'Half the pages are failed experiments. That is the useful half.',
+    description:
+      'Exploring new ideas through research, experimentation, and model evaluation with experience in academic and applied research environments.',
+    tools: ['Jupyter Notebook', 'Google Colab'],
+  },
+  {
+    key: 'ring',
+    name: "Seer's Shuriken",
+    type: 'Shuriken',
+    domain: 'Computer Vision',
+    flavor: 'It finds its mark before you do.',
+    description: 'Working with images and video: object detection, tracking, and landmark estimation.',
+    tools: ['OpenCV', 'YOLO', 'MediaPipe'],
+    related: ['pneumonia'],
+  },
+  {
+    key: 'talisman',
+    name: 'Kunai of Three Tongues',
+    type: 'Kunai',
+    domain: 'Core Languages',
+    flavor: 'Three blades, three tongues, one throw.',
+    description: 'The languages underneath everything else in this forge.',
+    tools: ['Python', 'R', 'JavaScript'],
+  },
+];
+
+// The Forge of Creation (PRD 4.3): every skill is a piece of gear floating over its own
+// pedestal. The four categories set the pedestals' colour and which side of the forge
+// they stand on (left or right), in this order from the back of the room to the front.
+// Each skill can also take:
+//   level: a short word you choose, e.g. 'Strong', 'Working', 'Learning' (shown as a badge)
+//   related: keys of projects that use it, e.g. ['pneumonia']
+export const forgeStations = [
+  { id: 'intelligence', name: 'Intelligence', theme: 'AI and machine learning', color: 0x5ad1ff, side: 'left', skills: ['longsword', 'greatsword', 'ring', 'bow'] },
+  { id: 'arcane', name: 'Arcane Arts', theme: 'Generative AI and LLM systems', color: 0xb08cff, side: 'left', skills: ['staff'] },
+  { id: 'engineering', name: 'Engineering', theme: 'Software and data engineering', color: 0xf0b45a, side: 'right', skills: ['talisman', 'shield', 'maul'] },
+  { id: 'craft', name: 'Craftsmanship', theme: 'Products, tools and research', color: 0x8fe3b0, side: 'right', skills: ['armor', 'tome'] },
+];
+
+// The Hall of Echoes: experience, most recent first.
+// `echo` is what the ghost at each memory says (keep it to two short lines);
+// the full record below it opens from 'Read full record'.
+export const experience = [
+  {
+    org: 'Katalyse AI',
+    echo: [
+      "2025, Bangalore. I joined as a software engineering intern, building backend services and APIs for AI products in production.",
+      "Six months later I moved into data engineering: pipelines that kept data reliable for the analytics and ML teams.",
+    ],
+    link: 'https://www.linkedin.com/company/katalyse-ai/',
+    roles: [
+      {
+        title: 'Data Engineer',
+        meta: 'Jul 2025 – Oct 2025 · Hybrid · Bangalore',
+        bullets: [
+          'Designed and maintained data pipelines to support analytics and machine learning workflows.',
+          'Worked with structured and semi-structured data to enable reliable ingestion and transformation.',
+          'Collaborated with AI teams to ensure data quality, availability, and consistency across systems.',
+          'Improved data reliability to support data-driven decision-making across products.',
+        ],
+      },
+      {
+        title: 'Software Engineering Intern',
+        meta: 'Jan 2025 – Jun 2025 · Hybrid · Bangalore',
+        bullets: [
+          'Developed and maintained backend services for AI-driven applications in a production environment.',
+          'Built and optimized RESTful APIs with a focus on scalability, performance, and clean architecture.',
+          'Collaborated with ML and product teams to integrate models into real-world systems.',
+          'Improved system stability through debugging, testing, and performance optimization.',
+        ],
+      },
+    ],
+  },
+  {
+    org: 'Manga Rabbit HoméNoba',
+    echo: [
+      "Three years and three roles: chief technology officer, data analyst and, early on, senior video editor.",
+      "As CTO I led technology, analytics and product, and built the dashboards we ran the company on.",
+    ],
+    link: 'https://www.linkedin.com/company/manga-rabbit/',
+    roles: [
+      {
+        title: 'Chief Technology Officer',
+        meta: 'Nov 2021 – Oct 2024',
+        bullets: [
+          'Led end-to-end technology strategy, analytics, and product development.',
+          'Oversaw data-driven decision-making across content, growth, and operations.',
+          'Managed cross-functional teams spanning tech, design, and media.',
+          'Built internal tools and dashboards to track performance and engagement.',
+        ],
+      },
+      {
+        title: 'Data Analyst',
+        meta: 'May 2022 – Jul 2023',
+        bullets: [
+          'Analyzed business and content performance data to support strategic decisions.',
+          'Built dashboards and reports for trend analysis and insights.',
+          'Applied statistical techniques to identify growth opportunities.',
+          'Worked closely with leadership to translate data into action.',
+        ],
+      },
+      {
+        title: 'Senior Video Editor',
+        meta: 'Nov 2021 – May 2022',
+        bullets: [
+          'Created high-quality video content using professional editing pipelines.',
+          'Worked on animation, character design, and visual storytelling.',
+          'Optimized videos for engagement and platform-specific formats.',
+          'Collaborated with creative teams to maintain consistent branding.',
+        ],
+      },
+    ],
+  },
+  {
+    org: 'IIT Bombay',
+    echo: [
+      "2024, a remote research internship with the EdTech Society at IIT Bombay.",
+      "Statistical analysis of large academic datasets, some computer vision, and careful evaluation of every model.",
+    ],
+    link: 'https://www.linkedin.com/school/iit-bombay/',
+    roles: [
+      {
+        title: 'Research Intern — EdTech Society',
+        meta: 'Apr 2024 – Sep 2024 · Remote',
+        bullets: [
+          'Conducted statistical data analysis to extract insights from large academic datasets.',
+          'Applied computer vision techniques for image processing and analysis tasks.',
+          'Evaluated model performance using quantitative metrics and experimental validation.',
+          'Documented research findings and contributed to structured technical reports.',
+        ],
+      },
+    ],
+  },
+  {
+    org: 'Google DSC',
+    echo: [
+      "Google Developer Student Clubs at DYPCET. I made technical content for student developers.",
+      "Workshops, events, and watching the numbers to see what actually helped.",
+    ],
+    link: 'https://www.linkedin.com/company/google-developer-student-clubs/',
+    roles: [
+      {
+        title: 'Content Creator — DYPCET',
+        meta: 'Apr 2023 – Sep 2024',
+        bullets: [
+          'Produced technical and educational content for developer-focused audiences.',
+          'Supported community growth through workshops, events, and online engagement.',
+          'Used analytics to track reach, engagement, and content effectiveness.',
+          'Collaborated with student developers to promote tech initiatives on campus.',
+        ],
+      },
+    ],
+  },
+  {
+    org: 'RISE Media',
+    echo: [
+      "RISE Media. First as a machine learning intern, predicting how content would perform.",
+      "Later as a freelance content specialist, turning engagement data into SEO and content strategy.",
+    ],
+    link: 'https://www.linkedin.com/company/rise-media/',
+    roles: [
+      {
+        title: 'Content Specialist (Freelance)',
+        meta: 'Mar 2024 – Aug 2024 · Remote',
+        bullets: [
+          'Designed data-backed content strategies focused on SEO and audience growth.',
+          'Analyzed engagement metrics to refine content performance and visibility.',
+          'Integrated analytical insights into editorial decision-making.',
+          'Delivered consistent, high-quality content under tight deadlines.',
+        ],
+      },
+      {
+        title: 'Machine Learning Intern',
+        meta: '2023 – 2024',
+        bullets: [
+          'Built and evaluated machine learning models for content performance prediction and trend analysis.',
+          'Performed data preprocessing, feature engineering, and exploratory data analysis on engagement datasets.',
+          'Automated data pipelines for loading, cleaning, and analyzing large-scale content metrics.',
+          'Translated ML insights into actionable recommendations for content strategy and growth.',
+        ],
+      },
+    ],
+  },
+  {
+    org: 'Marvel Entertainment',
+    echo: [
+      "July 2024: beta testing Marvel Rivals.",
+      "I tested mechanics, balance and performance, and wrote up every bug with steps to reproduce it.",
+    ],
+    link: 'https://www.linkedin.com/company/marvel-entertainment/',
+    roles: [
+      {
+        title: 'Marvel Rivals – Beta Tester',
+        meta: 'Jul 2024 · Remote',
+        bullets: [
+          'Tested gameplay mechanics, balance, and performance across multiple scenarios.',
+          'Identified and documented bugs with reproducible steps and detailed reports.',
+          'Provided structured feedback on UX, progression systems, and gameplay flow.',
+          'Collaborated with testing teams to improve overall game stability.',
+        ],
+      },
+    ],
+  },
+  {
+    org: 'White Shadows Esports',
+    echo: [
+      "2023, machine learning intern at White Shadows Esports.",
+      "I trained models in PyTorch and TensorFlow on gaming and performance data, and built dashboards to explain them.",
+    ],
+    link: 'https://www.linkedin.com/company/white-shadows-esports/',
+    roles: [
+      {
+        title: 'Machine Learning Intern',
+        meta: 'Mar 2023 – Aug 2023',
+        bullets: [
+          'Built and trained machine learning models using PyTorch and TensorFlow.',
+          'Performed data preprocessing, feature engineering, and exploratory analysis.',
+          'Created visual dashboards to communicate model insights and trends.',
+          'Applied ML techniques to gaming and performance analytics use cases.',
+        ],
+      },
+    ],
+  },
+  {
+    org: 'DYPCET',
+    echo: [
+      "Placement coordinator at my college, 2022 to 2023.",
+      "Between students, faculty and recruiters: drives, training sessions, and a lot of data on who was eligible for what.",
+    ],
+    link: 'https://www.linkedin.com/school/dypcet/',
+    roles: [
+      {
+        title: 'Placement Coordinator',
+        meta: 'Oct 2022 – Aug 2023',
+        bullets: [
+          'Coordinated placement activities between students, faculty, and recruiters.',
+          'Managed data related to student profiles, eligibility, and recruitment drives.',
+          'Organized training sessions and placement-related events.',
+          'Developed leadership and program management skills in a high-responsibility role.',
+        ],
+      },
+    ],
+  },
+  {
+    org: 'Birch Biosciences',
+    echo: [
+      "Web designer, 2020 to 2021.",
+      "Clean layouts in Figma, built from business requirements and refined with the people who would use them.",
+    ],
+    link: 'https://www.linkedin.com/company/birch-biosciences/',
+    roles: [
+      {
+        title: 'Web Designer',
+        meta: '2020 – 2021',
+        bullets: [
+          'Designed clean and intuitive UI layouts using Figma.',
+          'Translated business requirements into functional design systems.',
+          'Ensured usability, consistency, and visual clarity across pages.',
+          'Worked closely with stakeholders to iterate on designs.',
+        ],
+      },
+    ],
+  },
+  {
+    org: 'Redwolf',
+    echo: [
+      "Graphic design for Redwolf, 2019 to 2020.",
+      "Merchandise and campaign creatives in Photoshop, Illustrator, Canva and Figma, delivered on tight timelines.",
+    ],
+    link: 'https://www.linkedin.com/company/redwolf/',
+    roles: [
+      {
+        title: 'Graphic Design Artist',
+        meta: '2019 – 2020',
+        bullets: [
+          'Designed digital creatives for merchandise and branding campaigns.',
+          'Worked with Photoshop, Illustrator, Canva, and Figma.',
+          'Delivered production-ready assets under tight timelines.',
+          'Maintained visual consistency across product lines.',
+        ],
+      },
+    ],
+  },
+  {
+    org: 'ComicSense',
+    echo: [
+      "Where it started: graphic design at ComicSense, 2018.",
+      "Illustrations and promotional art for comic products. The foundation for everything visual since.",
+    ],
+    link: 'https://www.linkedin.com/company/comicsense/',
+    roles: [
+      {
+        title: 'Graphic Designer',
+        meta: '2018 – 2019',
+        bullets: [
+          'Created illustrations and promotional assets for comic-related products.',
+          'Assisted in branding and visual identity development.',
+          'Converted creative concepts into print and digital designs.',
+          'Built a strong foundation in visual design and creative workflows.',
+        ],
+      },
+    ],
+  },
+];
+
+// The Forgotten Dungeons: one chamber per project (PRD 4.4).
+// Fields left empty are hidden in the game. Fill them in to show them:
+//   problem, solution, challenges, results: short paragraphs
+//   tech, features: lists of short strings
+//   image: a screenshot in public/, e.g. 'projects/rala.png'
+export const projects = [
+  {
+    key: 'rala',
+    title: 'Rala.ai',
+    kind: 'AI esports coach',
+    chamber: "The Duelist's Arena",
+    description:
+      'An AI-powered esports coach that analyzes gameplay in real time to deliver data-driven insights and performance improvements.',
+    problem: '',
+    solution: '',
+    tech: [],
+    features: [],
+    challenges: '',
+    results: '',
+    image: '',
+    links: [{ label: 'Visit rala.ai', url: 'https://www.rala.ai/' }],
+  },
+  {
+    key: 'pulseboard',
+    title: 'PulseBoard.ai',
+    kind: 'Data-to-dashboard platform',
+    chamber: 'The Vault of Living Charts',
+    description:
+      'A data-to-dashboard platform that transforms raw datasets into interactive, insight-driven visualizations using AI.',
+    problem: '',
+    solution: '',
+    tech: [],
+    features: [],
+    challenges: '',
+    results: '',
+    image: '',
+    links: [{ label: 'View on GitHub', url: 'https://github.com/autumn0w0/PulseBoard-AI-Agent' }],
+  },
+  {
+    key: 'pneumonia',
+    title: 'Pneumonia Classification on TPU',
+    kind: 'Medical imaging · deep learning',
+    chamber: "The Healer's Sanctum",
+    description:
+      'A deep learning system for pneumonia detection from chest X-rays, trained and optimized on TPU for high-performance medical image classification.',
+    problem: '',
+    solution: '',
+    tech: [],
+    features: [],
+    challenges: '',
+    results: '',
+    image: '',
+    links: [{ label: 'View on GitHub', url: 'https://github.com/autumn0w0/Pneumonia-Classification-on-TPU' }],
+  },
+];
+export const allProjectsUrl = 'https://github.com/autumn0w0?tab=repositories';
+
+// The six locations of the Forgotten Kingdom (PRD section 3.2).
+// road / landmark are screen-space map coordinates: x to the east, y to the north.
+export const locations = [
+  {
+    id: 'camp',
+    name: 'The Ashen Camp',
+    section: 'About me',
+    blurb: 'A quiet camp in the ruins, around a fire that never goes out.',
+    map: [0, 0],
+  },
+  {
+    id: 'academy',
+    name: 'The Academy of Knowledge',
+    section: 'Education',
+    dir: 'west',
+    open: true,
+    blurb: 'An old academy of floating books, kept by the Archivist.',
+    road: [-22.83, 7.42],
+    landmark: [-19.97, 6.49],
+    map: [0, 16],
+    torch: true,
+  },
+  {
+    id: 'forge',
+    name: 'The Forge of Creation',
+    section: 'Skills',
+    dir: 'east',
+    open: true,
+    blurb: 'A blacksmith’s forge where every skill is a piece of crafted gear.',
+    road: [22.83, 7.42],
+    landmark: [19.97, 6.49],
+    map: [17, 0],
+    torch: true,
+  },
+  {
+    id: 'dungeons',
+    name: 'The Forgotten Dungeons',
+    section: 'Projects',
+    dir: 'south-west',
+    open: true,
+    blurb: 'Chambers deep underground. Each one holds a project.',
+    road: [-14.11, -19.42],
+    landmark: [-22.34, -30.74],
+    map: [-17, 0],
+    torch: true,
+  },
+  {
+    id: 'hall',
+    name: 'The Hall of Echoes',
+    section: 'Experience',
+    dir: 'south-east',
+    open: true,
+    blurb: 'A hall of statues and memories, one for every place I’ve worked.',
+    road: [14.11, -19.42],
+    landmark: [22.34, -30.74],
+    map: [0, -15],
+    torch: true,
+  },
+  {
+    id: 'gate',
+    name: 'The Eternal Gate',
+    section: 'Contact',
+    dir: 'north',
+    open: true,
+    blurb: 'The great gate at the edge of the kingdom. Its guardian carries my contact details.',
+    road: [0.0, 24.0],
+    landmark: [0.0, 22.0],
+    map: [15, 17],
+    torch: true,
+  },
+];

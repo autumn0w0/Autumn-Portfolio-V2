@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>The Forgotten Kingdom — Akhilesh Damke</title>
+    <meta name="description" content="Akhilesh Damke, AIML Engineer & Researcher. An isometric dark-fantasy RPG portfolio." />
+    <meta name="theme-color" content="#101014" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Cpath d=%22M16 3c-3 6-9 9-9 17a9 9 0 0 0 18 0c0-8-6-11-9-17z%22 fill=%22%23d76b35%22/%3E%3Cpath d=%22M16 14c-2 3-4 5-4 8a4 4 0 0 0 8 0c0-3-2-5-4-8z%22 fill=%22%23ffd08a%22/%3E%3C/svg%3E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Spectral:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <div id="game"></div>
+    <div id="vignette"></div>
+    <div id="touch-zone"></div>
+    <div id="touch-actions" hidden>
+      <button type="button" data-touch="dash" aria-label="Dash">Dash</button>
+      <button type="button" data-touch="relic" aria-label="Relic">Relic</button>
+      <button type="button" data-touch="spell" aria-label="Spell">Spell</button>
+      <button type="button" data-touch="attack" aria-label="Attack">Attack</button>
+    </div>
+    <div id="stick"><i></i></div>
+
+    <div id="hud">
+      <div class="hud-tl">
+        <div class="portrait" aria-hidden="true">
+          <svg viewBox="0 0 48 48"><path d="M24 6c-8 0-13 7-13 15 0 4 1 7 3 9l-4 12h28l-4-12c2-2 3-5 3-9 0-8-5-15-13-15z" fill="#1f1e25" stroke="#c6a15b" stroke-width="1.2"/><ellipse cx="24" cy="23" rx="6.5" ry="7.5" fill="#0b0a0d"/><rect x="20" y="22" width="2.4" height="1.2" fill="#ffc070"/><rect x="25.6" y="22" width="2.4" height="1.2" fill="#ffc070"/></svg>
+        </div>
+        <div class="who">
+          <b>The Wanderer</b>
+          <span id="status">0% of the kingdom discovered</span>
+          <div class="status-bar"><i id="status-fill"></i></div>
+          <div id="hearts" hidden aria-label="Health"></div>
+          <div id="trial-timer" hidden aria-live="off"></div>
+          <div class="slots">
+            <div id="relic" class="slot" hidden aria-label="Relic (Q)"></div>
+            <div id="spell" class="slot" hidden aria-label="Spell (F)"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-tr"><span id="loc-name">The Ashen Camp</span></div>
+
+      <div class="hud-bl" id="quest"></div>
+
+      <div class="hud-bc"><button id="prompt" type="button"></button></div>
+
+      <div class="hud-br">
+        <button class="hud-btn" data-act="archive" title="The whole portfolio on one page">Portfolio</button>
+        <button class="hud-btn" data-act="pause" aria-label="Pause and settings">⚙ <kbd>Esc</kbd></button>
+      </div>
+    </div>
+
+    <div id="fade"></div>
+    <div id="banner" aria-live="polite"></div>
+    <div id="boss" hidden aria-live="off"></div>
+    <div id="toasts" aria-live="polite"></div>
+    <div id="panels"></div>
+
+    <div id="dialogue" hidden role="dialog" aria-modal="true" aria-label="Dialogue">
+      <div class="dlg-box">
+        <div class="dlg-portrait" aria-hidden="true">
+          <svg viewBox="0 0 48 48"><path d="M24 6c-8 0-13 7-13 15 0 4 1 7 3 9l-4 12h28l-4-12c2-2 3-5 3-9 0-8-5-15-13-15z" fill="#3a3a44" stroke="#c6a15b" stroke-width="1.2"/><ellipse cx="24" cy="23" rx="6.5" ry="7.5" fill="#0b0a0d"/><rect x="20" y="22" width="2.4" height="1.2" fill="#ffd9a0"/><rect x="25.6" y="22" width="2.4" height="1.2" fill="#ffd9a0"/></svg>
+        </div>
+        <div class="dlg-main">
+          <div class="dlg-head"><b class="dlg-name"></b><span class="dlg-title"></span></div>
+          <p class="dlg-text"></p>
+          <div class="dlg-opts"></div>
+        </div>
+        <button class="dlg-x" data-act="dlg-close" aria-label="Close dialogue">✕</button>
+      </div>
+    </div>
+
+    <div id="archive" hidden></div>
+
+    <div id="title" hidden>
+      <div class="title-inner">
+        <p class="t-kicker">A portfolio of Akhilesh Damke</p>
+        <h1>The Forgotten Kingdom</h1>
+        <p class="t-sub">AIML Engineer &amp; Researcher</p>
+        <div class="t-actions">
+          <button data-title="begin" class="t-begin">Begin the journey <kbd>Enter</kbd></button>
+          <button data-title="read" class="t-read">Just read the portfolio</button>
+        </div>
+        <p class="t-hint">WASD to move · E to interact · Space to attack · Shift to dash · Esc to pause</p>
+      </div>
+    </div>
+
+    <noscript><p style="color:#d8c7a0;padding:2rem;font-family:serif">This portfolio is a small game and needs JavaScript. Contact: akhileshdamke7860@gmail.com</p></noscript>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

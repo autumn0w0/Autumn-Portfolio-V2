@@ -1,0 +1,38 @@
+// Small line icons for inventory items, drawn as inline SVG.
+const svg = (body) =>
+  `<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+
+const ICONS = {
+  Longsword: svg('<path d="M24 4 L27 5 L26 8 L11 23"/><path d="M24 4 L9 19"/><path d="M7 17 L15 25"/><path d="M10 22 L5 27"/>'),
+  Greatsword: svg('<path d="M23 3 L28 4 L27 9 L12 24 L8 20 Z"/><path d="M5 17 L15 27"/><path d="M9 23 L4 28"/>'),
+  Catalyst: svg('<path d="M10 28 L22 9"/><circle cx="24" cy="6" r="3.5"/><path d="M24 1.5v1M28.5 6h-1M24 10.5v-1M19.5 6h1"/>'),
+  Bow: svg('<path d="M7 4 C24 6 26 8 28 25"/><path d="M7 4 L28 25"/><path d="M11 21 L24 8"/><path d="M24 8 l-3 0 M24 8 l0 3"/>'),
+  'Great Hammer': svg('<path d="M8 27 L19 16"/><path d="M16 9 L23 16 L27 12 L20 5 Z"/>'),
+  Shield: svg('<path d="M16 4 L26 8 C26 18 22 24 16 28 C10 24 6 18 6 8 Z"/><path d="M16 9 v14 M11 14 h10"/>'),
+  Armor: svg('<path d="M10 5 L13 7 L19 7 L22 5 L27 9 L24 14 L23 27 L9 27 L8 14 L5 9 Z"/><path d="M13 13 h6 M13 18 h6"/>'),
+  Tome: svg('<path d="M6 6 h9 a3 3 0 0 1 3 3 v18 a3 3 0 0 0 -3 -3 H6 Z"/><path d="M26 6 h-5 a3 3 0 0 0 -3 3"/><path d="M26 6 v18 h-5 a3 3 0 0 0 -3 3"/>'),
+  Ring: svg('<circle cx="16" cy="19" r="8"/><path d="M13 10 L16 5 L19 10 Z"/>'),
+  Talisman: svg('<path d="M16 3 v5"/><path d="M16 8 L23 16 L16 28 L9 16 Z"/><circle cx="16" cy="16" r="2.5"/>'),
+  Chakram: svg('<circle cx="16" cy="16" r="9"/><circle cx="16" cy="16" r="5"/><path d="M16 3 v4 M16 25 v4 M3 16 h4 M25 16 h4 M7 7 l3 3 M22 22 l3 3 M25 7 l-3 3 M7 25 l3 -3"/>'),
+  'Twin Daggers': svg('<path d="M8 4 L14 18 M11 16 L16 14 M13 18 L10 27"/><path d="M24 4 L18 18 M21 16 L16 14 M19 18 L22 27"/>'),
+  Shuriken: svg('<path d="M16 3 L18.5 13.5 L29 16 L18.5 18.5 L16 29 L13.5 18.5 L3 16 L13.5 13.5 Z"/><circle cx="16" cy="16" r="2"/>'),
+  Kunai: svg('<path d="M9 5 L12 13 L10 22 M23 5 L20 13 L22 22 M16 3 L18 12 L16 22 L14 12 Z"/><circle cx="10" cy="25" r="2"/><circle cx="16" cy="25" r="2"/><circle cx="22" cy="25" r="2"/>'),
+  Boots: svg('<path d="M10 4 h7 v13 l8 4 a2 2 0 0 1 1 2 v3 H8 V17 Z"/><path d="M8 22 h18 M10 9 h7"/>'),
+  Mirror: svg('<ellipse cx="16" cy="13" rx="8" ry="10"/><path d="M12 9 l3 -2 M11 13 l6 -5"/><path d="M16 23 v6 M12 29 h8"/>'),
+  Lantern: svg('<path d="M13 4 h6 M16 4 v3"/><path d="M11 9 h10 l-1 14 H12 Z"/><path d="M10 25 h12"/><path d="M8 12 l-3 -1 M8 17 h-4 M24 12 l3 -1 M24 17 h4"/>'),
+  Vial: svg('<path d="M13 4 h6 M14 4 v7 l-6 11 a3 3 0 0 0 3 5 h10 a3 3 0 0 0 3 -5 l-6 -11 V4"/><path d="M10 20 h12"/>'),
+  Ward: svg('<circle cx="16" cy="16" r="11"/><path d="M16 9 l5 2 c0 6 -2 9 -5 11 c-3 -2 -5 -5 -5 -11 Z"/>'),
+  Sparks: svg('<path d="M8 22 l2 -2 M14 25 l1 -3 M6 15 h3"/><circle cx="20" cy="10" r="2"/><circle cx="25" cy="17" r="1.5"/><circle cx="14" cy="8" r="1.5"/><path d="M10 20 L20 10"/>'),
+  Arc: svg('<path d="M18 3 L9 17 h7 l-3 12 l11 -16 h-7 Z"/>'),
+  Cloud: svg('<path d="M9 18 a5 5 0 0 1 1 -10 a7 7 0 0 1 13 2 a4 4 0 0 1 0 8 Z"/><path d="M12 22 l-2 5 M17 22 l-2 5 M22 22 l-2 5"/>'),
+  Beam: svg('<circle cx="7" cy="16" r="3"/><path d="M10 14 h18 M10 18 h18 M10 16 h18"/>'),
+  Snare: svg('<path d="M4 16 L26 6 M4 16 L26 26"/><path d="M14 12 v8 M20 9 v14"/><circle cx="4" cy="16" r="1.5"/>'),
+  Familiar: svg('<circle cx="16" cy="14" r="7"/><path d="M13 13 v2 M19 13 v2"/><path d="M10 24 q6 4 12 0"/><path d="M5 9 l3 2 M27 9 l-3 2"/>'),
+  cert: svg('<path d="M7 6 h18 v14 H7 Z"/><path d="M11 11 h10 M11 15 h7"/><circle cx="21" cy="22" r="3"/><path d="M19.5 24.5 L18 29 L21 27.5 L24 29 L22.5 24.5"/>'),
+  medal: svg('<path d="M11 3 L16 11 L21 3"/><circle cx="16" cy="19" r="7"/><path d="M16 15 l1.3 2.6 2.8 .4 -2 2 .5 2.8 -2.6 -1.4 -2.6 1.4 .5 -2.8 -2 -2 2.8 -.4 Z"/>'),
+  lock: svg('<rect x="8" y="14" width="16" height="12" rx="2"/><path d="M11 14 v-4 a5 5 0 0 1 10 0 v4"/>'),
+  lantern: svg('<path d="M13 4 h6 M16 4 v3"/><path d="M11 9 h10 l-1 14 H12 Z"/><path d="M10 25 h12"/><path d="M16 13 c-2 3 0 5 0 6 c0 -1 2 -3 0 -6"/>'),
+  note: svg('<path d="M8 5 h12 l5 5 v17 H8 Z"/><path d="M20 5 v5 h5"/><path d="M12 15 h9 M12 19 h9 M12 23 h5"/>'),
+};
+
+export const icon = (key) => ICONS[key] || ICONS.medal;

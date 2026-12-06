@@ -1,0 +1,463 @@
+// HTML for every panel. Content comes from content.js; progress from state.js.
+import { profile, skills, experience, projects, allProjectsUrl, locations } from '../content.js';
+
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
+import { state } from '../game/state.js';
+import { yearsOf } from '../world/hall.js';
+import { shortDegree } from '../world/academy.js';
+import { TRIALS, trialPassed, currentReward, hasClaim, getBuild, accessoryForJob, GEAR, RELICS, SPELLS, spellFrom } from '../game/build.js';
+import { icon } from './icons.js';
+
+const ext = (href, label, cls = '') => `<a ${cls ? `class="${cls}" ` : ''}href="${href}" target="_blank" rel="noopener">${label}</a>`;
+const L = Object.fromEntries(locations.map((l) => [l.id, l]));
+
+export function socialsHTML() {
+  const l = profile.links;
+  return `<div class="btn-row">
+    <a class="btn primary" href="${l.resume}" target="_blank" rel="noopener">Résumé</a>
+    ${ext(l.linkedin, 'LinkedIn', 'btn')}
+    ${ext(l.github, 'GitHub', 'btn')}
+    <a class="btn" href="mailto:${l.email}">Email</a>
+  </div>`;
+}
+
+// ---- Ashen Camp ----
+export function aboutHTML() {
+  const p = profile;
+  return `
+    <p class="lore">“${p.quote}”</p>
+    <div class="id-card">
+      <div class="id-sigil">${icon('lantern')}</div>
+      <div>
+        <h3 class="id-name">${p.name}</h3>
+        <p class="id-title">${p.title}</p>
+      </div>
+    </div>
+    ${p.bio.map((t) => `<p>${t}</p>`).join('')}
+    <h4>Currently drawn to</h4>
+    <ul class="chips">${p.focus.map((f) => `<li>${f}</li>`).join('')}</ul>
+    <h4>Seeking</h4>
+    <p>${p.objectives}</p>
+    <h4>Find me</h4>
+    ${socialsHTML()}`;
+}
+
+export function travelHTML(here_ = 'camp') {
+  return `
+    <p class="muted">Bonfires link the roads of the kingdom. Choose where to go.</p>
+    <ul class="travel">${locations
+      .map((l) => {
+        const here = l.id === here_;
+        const cls = here ? 'here' : l.open || l.id === 'camp' ? 'open' : 'sealed';
+        const right = here
+          ? '<em>You are here</em>'
+          : l.open || l.id === 'camp'
+            ? `<span class="travel-btns">${
+                TRIALS[l.id] && trialPassed(l.id) ? `<button class="btn" data-act="retrial:${l.id}" title="${retrialNote(l.id)}">Retry trial</button>` : ''
+              }<button class="btn" data-act="travel:${l.id}">Travel</button></span>`
+            : '<em>Road not yet open</em>';
+        return `<li class="${cls}">
+          <div><b>${l.name}</b><span>${l.section}${l.dir ? ` · ${l.dir}` : ''}</span></div>
+          ${right}
+        </li>`;
+      })
+      .join('')}</ul>
+    <p class="muted small">The other roads open as they are built. Everything is already readable in the Portfolio Overview.</p>
+    <div class="btn-row"><button class="btn" data-act="archive">Open Portfolio Overview</button></div>`;
+}
+
+export function noticeboardHTML() {
+  const p = profile;
+  const latest = experience[0];
+  const roles = experience.reduce((n, e) => n + e.roles.length, 0);
+  return `
+    <div class="notice">
+      <h4>Notice of the camp</h4>
+      <p><b>${p.name}</b> — ${p.title}.</p>
+      <ul class="facts">
+        <li><span>Latest post</span><b>${latest.roles[0].title}, ${latest.org}</b></li>
+        <li><span>Training</span><b>${p.education[0].degree} (${p.education[0].year})</b></li>
+        <li><span>Research</span><b>${p.research.length} published paper</b></li>
+        <li><span>Record</span><b>${roles} roles across ${experience.length} organisations</b></li>
+        <li><span>Creations</span><b>${projects.length} featured projects</b></li>
+        <li><span>Arts</span><b>${skills.slice(0, 4).map((s) => s.domain).join(', ')} and more</b></li>
+      </ul>
+    </div>
+    <div class="notice">
+      <h4>For travellers</h4>
+      <table class="keys">
+        <tr><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows</td><td>Move</td></tr>
+        <tr><td><kbd>Shift</kbd></td><td>Sprint</td></tr>
+        <tr><td><kbd>E</kbd></td><td>Interact</td></tr>
+        <tr><td><kbd>Space</kbd> / <kbd>J</kbd></td><td>Strike (once you have the dagger)</td></tr>
+        <tr><td><kbd>Q</kbd></td><td>Use your relic (from the Dungeons road)</td></tr>
+        <tr><td><kbd>F</kbd></td><td>Cast your spell (from the Academy road)</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>Pause</td></tr>
+      </table>
+      <p class="muted small">Something stirs on the roads. Don't leave the fire empty-handed: there's a dagger in the stump beside it.</p>
+      <p class="muted small">In a hurry? The Portfolio Overview in the pause menu holds everything on one page.</p>
+    </div>`;
+}
+
+export function noteHTML() {
+  return `
+    <p class="lore">A scrap of parchment, weighed down by a stone. The handwriting is quick and untidy.</p>
+    <div class="parchment">
+      <p>When I’m not building things: ${profile.interests.slice(0, -1).join(', ').toLowerCase()} and, of course, ${profile.interests.at(-1).toLowerCase()}.</p>
+      <p>Which probably explains this place.</p>
+      <p class="sig">— A.</p>
+    </div>`;
+}
+
+export function snorlaxHTML() {
+  return `
+    <p class="lore">It is fast asleep. It has been asleep for a very long time. It seems content.</p>
+    <h4>Why Snorlax?</h4>
+    ${profile.whySnorlax.map((t) => `<p>${t}</p>`).join('')}`;
+}
+
+// the spell an Academy piece holds (tome:<i>, cert:<i>, research), as a claim box
+function spellBox(from) {
+  const k = spellFrom(from);
+  return k ? claimBox('academy', k, SPELLS[k].name, SPELLS[k].effect, getBuild().spell === k) : '';
+}
+
+function retrialNote(id) {
+  if (!TRIALS[id].slot) return `Fight ${TRIALS[id].title} again: the dragon, then Autumn. Be warned: it is harder the second time.`;
+  const cur = currentReward(id);
+  return `Want a different reward? Win ${TRIALS[id].title} again and pick anew. Be warned: it is harder the second time.${cur ? ` Your pick replaces the ${cur} you carry.` : ''}`;
+}
+
+export function signHTML(id) {
+  const l = L[id];
+  return `
+    <p class="lore">The carving is worn but legible.</p>
+    <div class="sign-card">
+      <span class="dir">${l.dir}</span>
+      <h3>${l.name}</h3>
+      <p>${l.blurb}</p>
+      <p class="muted">Holds: <b>${l.section}</b></p>
+    </div>
+    ${
+      l.open && !trialPassed(l.id)
+        ? `<p>The road is guarded: <b>${TRIALS[l.id].title}</b>. ${TRIALS[l.id].goal} to pass, and choose a reward from what lies beyond.</p>
+    <div class="btn-row"><button class="btn primary" data-act="travel:${l.id}">Face the trial</button></div>`
+        : l.open
+        ? `<p>The road is open. Follow it ${l.dir} through the mist.</p>
+    <div class="btn-row"><button class="btn primary" data-act="travel:${l.id}">Go there now</button>${
+      TRIALS[l.id] ? `<button class="btn" data-act="retrial:${l.id}">Face the trial again</button>` : ''
+    }</div>${TRIALS[l.id] ? `<p class="muted small">${hasClaim(l.id) ? `<b>Your reward waits for you there.</b> ` : ''}${retrialNote(l.id)}</p>` : ''}`
+        : `<p>A wall of mist hangs over the road. It isn’t open yet. Until it is, the ${l.section.toLowerCase()} is in the Portfolio Overview.</p>
+    <div class="btn-row"><button class="btn" data-act="archive:${l.id}">Read ${l.section}</button></div>`
+    }`;
+}
+
+// ---- Forgotten Dungeons ----
+export function projectHTML(p) {
+  const i = projects.indexOf(p);
+  const para = (title, text) => (text ? `<h4>${title}</h4><p>${text}</p>` : '');
+  const list = (title, items) => (items?.length ? `<h4>${title}</h4><ul class="bullets">${items.map((x) => `<li>${x}</li>`).join('')}</ul>` : '');
+  return `
+    ${p.image ? `<img class="proj-shot" src="${p.image}" alt="Screenshot of ${p.title}">` : ''}
+    <p class="proj-kind">${p.kind}</p>
+    <h4>Overview</h4>
+    <p>${p.description}</p>
+    ${para('The problem', p.problem)}
+    ${para('The solution', p.solution)}
+    ${p.tech?.length ? `<h4>Built with</h4><ul class="chips">${p.tech.map((t) => `<li>${t}</li>`).join('')}</ul>` : ''}
+    ${list('Key features', p.features)}
+    ${para('Challenges', p.challenges)}
+    ${para('Results', p.results)}
+    <div class="btn-row">${p.links.map((l, k) => ext(l.url, `${l.label} ↗`, k === 0 ? 'btn primary' : 'btn')).join('')}</div>
+    ${RELICS[p.key] ? claimBox('dungeons', p.key, RELICS[p.key].name, RELICS[p.key].effect, getBuild().relic === p.key) : ''}
+    <p class="muted small proj-foot">Chamber ${ROMAN[i]} of ${projects.length}</p>`;
+}
+
+export function indexHTML() {
+  return `
+    <p class="lore">Names cut into the stone, one for each chamber below.</p>
+    <ul class="chamber-list">${projects
+      .map(
+        (p, i) => `<li>
+          <span class="num">${ROMAN[i]}</span>
+          <div><b>${p.title}</b><span>${p.chamber} · ${p.kind}</span></div>
+          <button class="btn" data-act="project:${p.key}">Read</button>
+        </li>`,
+      )
+      .join('')}</ul>
+    <p class="muted small">The passages loop, so every chamber can be reached from the hall. More projects on ${ext(allProjectsUrl, 'GitHub')}.</p>`;
+}
+
+// ---- Forge of Creation ----
+export function skillHTML(s) {
+  const rel = (s.related || []).map((k) => projects.find((p) => p.key === k)).filter(Boolean);
+  return `
+    <div class="skill-head">
+      <span class="ico">${icon(s.type)}</span>
+      <div>
+        <p class="forged">${s.name}${s.level ? ` <span class="level">${s.level}</span>` : ''}</p>
+        <p class="lore">${s.flavor}</p>
+      </div>
+    </div>
+    <p>${s.description}</p>
+    <h4>Technologies</h4>
+    <ul class="chips">${s.tools.map((t) => `<li>${t}</li>`).join('')}</ul>
+    ${rel.length ? `<h4>Used in</h4><div class="btn-row">${rel.map((p) => `<button class="btn" data-act="project:${p.key}">${p.title}</button>`).join('')}</div>` : ''}
+    ${claimBox('forge', s.key, s.name, GEAR[s.type]?.effect, getBuild().weapon === s.key)}`;
+}
+
+// The claim box under a pedestal or an echo: take it (if a trial win is waiting), or how to get it.
+function claimBox(id, key, name, effect, yours) {
+  const verb = { hall: 'Accept', academy: 'Learn' }[id] || 'Take';
+  if (yours) return `<div class="claim yours"><b>${name}</b> is yours.${effect ? ` <span>${effect}</span>` : ''}</div>`;
+  if (hasClaim(id))
+    return `<div class="claim open"><p><b>${name}</b>${effect ? `: ${effect}` : ''}</p><button class="btn primary" data-act="claim:${id}:${key}">${verb} the ${name}</button><p class="muted small">You won ${TRIALS[id].title}: you may claim one${{ forge: ' weapon', hall: ' gift', dungeons: ' relic', academy: ' spell' }[id] || ''}.${currentReward(id) ? ` It replaces the ${currentReward(id)}.` : ''}</p></div>`;
+  if (trialPassed(id))
+    return `<div class="claim"><p class="muted small"><b>${name}</b>${effect ? `: ${effect}` : ''} Win ${TRIALS[id].title} again to claim it.</p></div>`;
+  return '';
+}
+
+// ---- Hall of Echoes ----
+export function echoClaim(i) {
+  const a = accessoryForJob(i);
+  return a ? claimBox('hall', a.key, a.name, a.effect, a.worn) : '';
+}
+
+export function echoHTML(i) {
+  const e = experience[i];
+  const order = experience.map((x, k) => k).reverse();
+  const pos = order.indexOf(i);
+  const prev = order[pos - 1];
+  const next = order[pos + 1];
+  return `
+    <p class="echo-years">${yearsOf(e)} · ${e.roles.length} role${e.roles.length > 1 ? 's' : ''}</p>
+    ${e.roles
+      .map(
+        (r) => `<div class="role">
+          <h3>${r.title}</h3>
+          <p class="role-meta">${r.meta}</p>
+          <ul class="bullets">${r.bullets.map((x) => `<li>${x}</li>`).join('')}</ul>
+        </div>`,
+      )
+      .join('')}
+    <div class="btn-row echo-nav">
+      ${prev !== undefined ? `<button class="btn" data-act="echo:${prev}">← Earlier</button>` : ''}
+      ${ext(e.link, `${e.org} on LinkedIn ↗`, 'btn')}
+      ${next !== undefined ? `<button class="btn" data-act="echo:${next}">Later →</button>` : ''}
+    </div>${echoClaim(i)}`;
+}
+
+export function bookHTML(list = experience.map((e, i) => i), lore = 'Every echo in the hall, written down in one place. Most recent first.') {
+  return `
+    <p class="lore">${lore}</p>
+    <ul class="chamber-list">${list
+      .map((i) => [experience[i], i])
+      .map(
+        ([e, i]) => `<li>
+          <span class="num yr-num">${yearsOf(e)}</span>
+          <div><b>${e.org}</b><span>${e.roles.map((r) => r.title).join(' · ')}</span></div>
+          <button class="btn" data-act="echo:${i}">Read</button>
+        </li>`,
+      )
+      .join('')}</ul>`;
+}
+
+// ---- Academy of Knowledge ----
+export function tomeHTML(i) {
+  const e = profile.education[i];
+  return `
+    <p class="echo-years">${e.year}</p>
+    <h3 class="tome-degree">${e.degree}</h3>
+    <p>${e.institution}</p>
+    ${e.coursework?.length ? `<h4>Coursework</h4><ul class="chips">${e.coursework.map((c) => `<li>${c}</li>`).join('')}</ul>` : ''}
+    ${e.achievements?.length ? `<h4>Achievements</h4><ul class="bullets">${e.achievements.map((c) => `<li>${c}</li>`).join('')}</ul>` : ''}${spellBox(`tome:${i}`)}`;
+}
+
+export function certHTML(i) {
+  const c = profile.certifications[i];
+  return `
+    <p class="echo-years">${c.year}</p>
+    <h3 class="tome-degree">${c.title}</h3>
+    <p>${c.institution}</p>
+    <div class="btn-row">${ext(c.link, 'Verify credential ↗', 'btn primary')}</div>${spellBox(`cert:${i}`)}`;
+}
+
+export function researchHTML() {
+  return `
+    ${profile.research
+      .map(
+        (r) => `<p class="echo-years">${r.year} · published paper</p>
+      <h3 class="tome-degree">${r.title}</h3>
+      <p>${r.institution}</p>
+      <div class="btn-row">${ext(r.link, 'Read the paper ↗', 'btn primary')}</div>`,
+      )
+      .join('')}${spellBox('research')}`;
+}
+
+export function recordsHTML() {
+  const p = profile;
+  return `
+    <p class="lore">Every record the Academy keeps, in one place.</p>
+    <h4>Education</h4>
+    <ul class="chamber-list">${p.education
+      .map((e, i) => `<li><span class="num yr-num">${e.year}</span><div><b>${e.degree}</b><span>${e.institution}</span></div><button class="btn" data-act="tome:${i}">Read</button></li>`)
+      .join('')}</ul>
+    <h4>Certifications</h4>
+    <ul class="chamber-list">${p.certifications
+      .map((c, i) => `<li><span class="num yr-num">${c.year}</span><div><b>${c.title}</b><span>${c.institution}</span></div><button class="btn" data-act="cert:${i}">Read</button></li>`)
+      .join('')}</ul>
+    <h4>Research</h4>
+    <ul class="chamber-list">${p.research
+      .map((r) => `<li><span class="num yr-num">${r.year}</span><div><b>${r.title}</b><span>${r.institution}</span></div><button class="btn" data-act="research">Read</button></li>`)
+      .join('')}</ul>`;
+}
+
+// ---- Eternal Gate ----
+export function contactHTML() {
+  const l = profile.links;
+  return `
+    <p class="lore">The guardian unrolls a seal-stamped letter. Every way to reach him is written on it.</p>
+    <div class="contact-grid">
+      <a class="contact-card" href="mailto:${l.email}"><span class="ct-k">Send an email</span><b>${l.email}</b></a>
+      <a class="contact-card" href="${l.linkedin}" target="_blank" rel="noopener"><span class="ct-k">Connect on LinkedIn</span><b>akhilesh-damke</b></a>
+      <a class="contact-card" href="${l.github}" target="_blank" rel="noopener"><span class="ct-k">View GitHub</span><b>autumn0w0</b></a>
+      <a class="contact-card primary" href="${l.resume}" target="_blank" rel="noopener"><span class="ct-k">Download résumé</span><b>PDF</b></a>
+    </div>
+    <div class="btn-row"><button class="btn" data-act="copy-email">Copy email address</button></div>`;
+}
+
+export function finaleHTML(pct, ending = '') {
+  if (ending === 'secret')
+    return `
+    <p class="lore">The leaves settle. The gate stands open, and morning comes through it.</p>
+    <p>You carried nothing out of the camp but the dagger from the fire. No blade from the forge, no spell, no relic, no keepsake. Autumn met you with all of it, every last thing this kingdom was built from, and still fell.</p>
+    <p>“I made every piece of this place,” Autumn says, kneeling in the leaves. “You beat all of it with the one thing I left lying by the fire. That’s the part I’ll remember.”</p>
+    <p>You discovered <b>${pct}%</b> of the kingdom. If you’d like to work together, or just talk about AI, games or Snorlax, here is where to find me.</p>
+    ${socialsHTML()}
+    <div class="btn-row"><button class="btn" data-act="archive">Read the whole portfolio on one page</button></div>`;
+  if (ending === 'autumn')
+    return `
+    <p class="lore">The dragon is ash, and Autumn kneels among the leaves.</p>
+    <p>“Well fought,” Autumn says. “You took the pieces I left you and made them yours. The gate is open.”</p>
+    <p>Thank you for walking through the kingdom. You discovered <b>${pct}%</b> of it. If you'd like to work together, or just talk about AI, games or Snorlax, here is where to find me.</p>
+    ${socialsHTML()}
+    <div class="btn-row"><button class="btn" data-act="archive">Read the whole portfolio on one page</button></div>`;
+  return `
+    <p class="lore">The great doors swing open. Beyond them, morning.</p>
+    <p>Thank you for walking through the kingdom. You discovered <b>${pct}%</b> of it.</p>
+    <p>If you'd like to work together, or just talk about AI, games or Snorlax, the guardian has my details.</p>
+    ${socialsHTML()}
+    <div class="btn-row"><button class="btn" data-act="archive">Read the whole portfolio on one page</button></div>`;
+}
+
+// ---- Road trials ----
+export function rewardHTML(items, lore = 'Pick one. It is yours for this journey, and it changes how you fight.') {
+  return `
+    <p class="lore">${lore}</p>
+    <div class="reward-grid${items.length > 6 ? ' many' : ''}">${items
+      .map(
+        (it) => `<button class="reward" data-pick="${it.key}">
+          <span class="ico">${icon(it.type)}</span>
+          <span class="rw-sub">${it.sub}${it.worn ? ' · yours now' : ''}</span>
+          <b>${it.title}</b>
+          <span class="rw-eff">${it.effect}</span>
+        </button>`,
+      )
+      .join('')}</div>`;
+}
+
+export function deathHTML(id, canSkip) {
+  return `
+    <p class="lore">${TRIALS[id]?.deathLore || 'You fall. The fire at the camp still burns.'}</p>
+    <div class="pause-list">
+      <button data-act="trial-retry">Try again</button>
+      <button data-act="trial-leave">Back to the camp</button>
+      ${canSkip ? `<button data-act="trial-skip:${id}">Let me through <span class="muted small">(no reward)</span></button>` : ''}
+    </div>`;
+}
+
+// ---- Pause (Esc) ----
+export function pauseHTML() {
+  return `<div class="pause-list">
+    <button data-act="resume">Resume</button>
+    <button data-act="archive">Portfolio Overview</button>
+    <button data-act="settings">Settings</button>
+    <button data-act="restart" class="danger">Restart Journey</button>
+  </div>`;
+}
+
+export function settingsHTML() {
+  const s = state.settings;
+  return `<div class="settings">
+    <label><span>Graphics</span>
+      <select data-set="quality">
+        ${['auto', 'high', 'low'].map((q) => `<option value="${q}" ${s.quality === q ? 'selected' : ''}>${q[0].toUpperCase() + q.slice(1)}</option>`).join('')}
+      </select></label>
+    <label><span>Ambient motion (ash, mist)</span><input type="checkbox" data-set="motion" ${s.motion ? 'checked' : ''}></label>
+    <p class="muted small">Graphics changes apply after a reload.</p>
+  </div>`;
+}
+
+// ---- Portfolio Overview: everything on one plain page ----
+export function archiveHTML() {
+  const p = profile;
+  const sec = (id, title, sub, inner) => `<section id="arc-${id}"><h2 class="orn"><span>${title}</span></h2>${sub ? `<p class="arc-sub">${sub}</p>` : ''}${inner}</section>`;
+  return `
+    <div class="arc-bar">
+      <span class="arc-mark">Portfolio Overview</span>
+      <button type="button" class="arc-back" data-act="close-archive">Return to the kingdom <kbd>Esc</kbd></button>
+    </div>
+    <div class="arc-page">
+      <header class="arc-hero">
+        <p class="arc-kicker">The Forgotten Kingdom · records of</p>
+        <h1>${p.name}</h1>
+        <p class="arc-role">${p.title}</p>
+        <p class="arc-tag">${p.tagline}</p>
+        ${socialsHTML()}
+      </header>
+      ${sec('about', 'About', 'The Ashen Camp', `${p.bio.map((t) => `<p>${t}</p>`).join('')}<p><b>Focus:</b> ${p.focus.join(' · ')}</p><p><b>Seeking:</b> ${p.objectives}</p>`)}
+      ${sec(
+        'experience',
+        'Experience',
+        'The Hall of Echoes · most recent first',
+        `<div class="arc-exp">${experience
+          .map(
+            (e) => `<article><h3>${ext(e.link, e.org)}</h3>${e.roles
+              .map((r) => `<div class="role"><b>${r.title}</b><span class="muted">${r.meta}</span><ul>${r.bullets.map((x) => `<li>${x}</li>`).join('')}</ul></div>`)
+              .join('')}</article>`,
+          )
+          .join('')}</div>`,
+      )}
+      ${sec(
+        'projects',
+        'Projects',
+        'The Forgotten Dungeons',
+        `<div class="arc-proj">${projects
+          .map((x) => `<article><h3>${x.title}</h3><span class="muted">${x.kind}</span><p>${x.description}</p><p>${x.links.map((k) => ext(k.url, k.label + ' ↗')).join(' · ')}</p></article>`)
+          .join('')}</div><p class="muted">More on ${ext(allProjectsUrl, 'GitHub')}.</p>`,
+      )}
+      ${sec(
+        'skills',
+        'Skills',
+        'The Forge of Creation',
+        `<ul class="arc-skills">${skills
+          .map((s) => `<li><span class="ico">${icon(s.type)}</span><div><b>${s.domain}</b><p>${s.description}</p><ul class="chips">${s.tools.map((t) => `<li>${t}</li>`).join('')}</ul></div></li>`)
+          .join('')}</ul>`,
+      )}
+      ${sec(
+        'education',
+        'Education',
+        'The Academy of Knowledge',
+        `<ol class="arc-list">${p.education.map((e) => `<li><span class="yr">${e.year}</span><div><b>${e.degree}</b><span class="muted">${e.institution}</span></div></li>`).join('')}</ol>
+        <h3 class="arc-h3">Certifications</h3>
+        <ol class="arc-list">${p.certifications.map((c) => `<li><span class="yr">${c.year}</span><div>${ext(c.link, c.title)}<span class="muted">${c.institution}</span></div></li>`).join('')}</ol>
+        <h3 class="arc-h3">Research</h3>
+        <ol class="arc-list">${p.research.map((r) => `<li><span class="yr">${r.year}</span><div>${ext(r.link, r.title)}<span class="muted">${r.institution}</span></div></li>`).join('')}</ol>`,
+      )}
+      ${sec('contact', 'Contact', 'The Eternal Gate', `<p><a href="mailto:${p.links.email}">${p.links.email}</a></p>${socialsHTML()}`)}
+      ${sec('pursuits', 'Off the clock', '', `<ul class="chips">${p.interests.map((i) => `<li>${i}</li>`).join('')}</ul><h3 class="arc-h3">Why Snorlax?</h3>${p.whySnorlax.map((t) => `<p>${t}</p>`).join('')}`)}
+      <footer class="arc-foot"><button type="button" class="arc-back" data-act="close-archive">Return to the kingdom</button></footer>
+    </div>`;
+}
+
+export const archiveAnchor = { academy: 'education', forge: 'skills', dungeons: 'projects', hall: 'experience', gate: 'contact', camp: 'about' };

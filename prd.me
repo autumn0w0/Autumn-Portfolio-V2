@@ -1,0 +1,677 @@
+# PRD — THE FORGOTTEN KINGDOM
+## An Isometric Dark Fantasy RPG Portfolio
+
+**Product type:** Interactive Game Portfolio  
+**Genre:** Isometric 2.5D Action RPG / Exploration  
+**Visual inspiration:** Diablo, Hades, Dark Souls  
+**Platform:** Web (Desktop-first, responsive mobile experience)  
+**Working title:** The Forgotten Kingdom  
+**Owner:** Akhilesh Damke  
+**Status:** Concept / Planning
+
+---
+
+# 1. Product Vision
+
+## 1.1 Overview
+
+The Forgotten Kingdom is an interactive RPG-style developer portfolio where visitors explore a mysterious medieval fantasy kingdom to discover the creator's professional identity.
+
+Instead of navigating a traditional website with sections such as About, Skills, Projects and Experience, visitors enter a playable world.
+
+Each location represents a different aspect of the developer's professional journey.
+
+The visitor can:
+- Explore a beautiful isometric fantasy environment.
+- Control a character and navigate the world.
+- Interact with NPCs and discover information.
+- Enter buildings and discover projects.
+- Complete quests to unlock portfolio content.
+- Collect achievements and discover hidden details.
+- Access a traditional portfolio interface whenever needed.
+
+The experience should feel like discovering an indie RPG game on Steam, rather than visiting a conventional developer website.
+
+## 1.2 Core philosophy
+
+**The game is the interface. The portfolio is the content.**
+
+The gameplay should make discovering professional information enjoyable, without making it difficult to access.
+
+A recruiter should be able to understand the developer's skills, projects and experience within a few minutes, even without completing the game.
+
+## 1.3 Primary objectives
+
+1. Create a memorable and distinctive developer portfolio.
+2. Showcase technical abilities through an interactive experience.
+3. Make projects more engaging than traditional project cards.
+4. Demonstrate creativity, frontend development and product-building skills.
+5. Maintain professional usability and recruiter accessibility.
+
+---
+
+# 2. Art Direction and Visual Identity
+
+## 2.1 Selected art style
+
+**Isometric 2.5D — Diablo meets Hades.**
+
+The world should use stylized 3D environments viewed through a fixed isometric camera.
+
+The environments should have:
+- Detailed medieval architecture.
+- Ruined castles and abandoned villages.
+- Dense forests and mysterious pathways.
+- Glowing magical objects.
+- Torches, bonfires and environmental particles.
+- Atmospheric fog and dramatic lighting.
+- Stylized characters and creatures.
+
+The visual style should be artistic rather than realistic.
+
+Avoid photorealistic AAA graphics.
+
+## 2.2 Visual references
+
+Use these games as references for specific elements, not as designs to copy.
+
+**Diablo**
+- Isometric camera.
+- Medieval architecture.
+- Dark fantasy environments.
+- Dungeon atmosphere.
+- Character exploration.
+
+**Hades**
+- Rich environmental colours.
+- Stylized characters.
+- Beautiful lighting.
+- Character dialogue and interactions.
+- Polished UI animations.
+
+**Dark Souls**
+- Bonfires.
+- Environmental storytelling.
+- Mysterious NPCs.
+- Lore-driven exploration.
+- Achievement and discovery systems.
+
+## 2.3 Colour palette
+
+| Colour | Hex | Usage |
+|---|---|---|
+| Abyss Black | #101014 | Main background |
+| Ash Grey | #34343B | UI surfaces |
+| Ancient Gold | #C6A15B | Highlights and important elements |
+| Ember Orange | #D76B35 | Fire and interaction indicators |
+| Forest Green | #405B45 | Forest environments |
+| Blood Red | #812F35 | Health and warning elements |
+| Parchment | #D8C7A0 | Text and documents |
+
+The environment should predominantly use muted colours, with warm light sources creating contrast.
+
+## 2.4 Camera and perspective
+
+- Fixed isometric camera.
+- Approximately 35–45 degree viewing angle.
+- Slightly elevated camera position.
+- Smooth camera follow when the player moves.
+- Camera boundaries prevent the player from seeing outside the world.
+- Zoom should be limited to maintain consistent composition.
+
+The world should be designed around a readable isometric grid.
+
+## 2.5 Environment design
+
+Use a combination of:
+- Stylized low-poly 3D models.
+- Hand-painted or painterly textures.
+- Detailed environment props.
+- Soft shadows.
+- Ambient occlusion.
+- Volumetric-looking fog where performance permits.
+
+Characters should be visually distinct from the environment.
+
+The player must always be easy to identify.
+
+---
+
+# 3. World Design and Map Structure
+
+## 3.1 World overview
+
+The entire portfolio exists inside one fictional kingdom.
+
+**Kingdom name:** The Forgotten Kingdom
+
+The kingdom is divided into several explorable locations.
+
+Each location contains a different portfolio category.
+
+The world should feel connected rather than like separate website pages.
+
+## 3.2 World map
+
+The initial world should contain six primary locations.
+
+| Location | Portfolio section | Purpose |
+|---|---|---|
+| The Ashen Camp | Introduction | About me |
+| The Academy of Knowledge | Education | Academic background |
+| The Forge of Creation | Skills | Technical skills |
+| The Forgotten Dungeons | Projects | Personal and professional projects |
+| The Hall of Echoes | Experience | Internships and work experience |
+| The Eternal Gate | Contact | Resume and contact information |
+
+### World layout
+
+The map should be organized around a central hub.
+
+Suggested arrangement:
+
+- The Ashen Camp sits at the centre.
+- The Academy is located towards the north.
+- The Forge is located towards the east.
+- The Forgotten Dungeons are located towards the west.
+- The Hall of Echoes is located towards the south.
+- The Eternal Gate is placed at the far end of the kingdom.
+
+Paths, bridges, forests and ruins connect the locations.
+
+The player should be able to see some of the major landmarks from the central area.
+
+The initial release should use one compact map, not a massive open world.
+
+---
+
+# 4. Individual Location Specifications
+
+## 4.1 The Ashen Camp — About Me
+
+**Purpose:** Introduce the developer.
+
+### Environment
+
+A peaceful abandoned campsite surrounded by ruins and forests.
+
+A bonfire burns in the centre.
+
+The location should contain:
+- A bonfire.
+- A resting area.
+- An NPC representing the developer.
+- A small noticeboard.
+- A pathway leading towards the kingdom.
+
+### Interaction
+
+When the player approaches the bonfire, an interaction prompt appears.
+
+Press E to interact.
+
+An introduction panel appears containing:
+
+- Name.
+- Professional title.
+- Short biography.
+- Current interests.
+- Career objectives.
+- Social links.
+
+Suggested introduction:
+
+"An engineer wandering through the unknown, building machines, experimenting with intelligence and creating things that should not exist."
+
+The actual biography should use the developer's real professional information.
+
+### Additional interactions
+
+- Interact with the noticeboard to view a short professional summary.
+- Interact with the bonfire to open quick navigation.
+- Discover a hidden note containing a personal fact or fun detail.
+
+---
+
+## 4.2 The Academy of Knowledge — Education
+
+**Purpose:** Showcase academic background and qualifications.
+
+### Environment
+
+An ancient medieval academy with:
+- Large libraries.
+- Bookshelves.
+- Study tables.
+- Magical floating books.
+- An old scholar NPC.
+
+### NPC interaction
+
+An NPC called The Archivist provides information about the developer's academic journey.
+
+### Information displayed
+
+- Degree.
+- University.
+- Field of study.
+- Graduation year.
+- Relevant coursework.
+- Academic achievements.
+- Research experience.
+
+Education should be displayed as an interactive historical timeline.
+
+Each academic milestone appears as an entry in an ancient archive.
+
+---
+
+## 4.3 The Forge of Creation — Skills
+
+**Purpose:** Showcase technical capabilities.
+
+### Environment
+
+A medieval blacksmith workshop with:
+- An active furnace.
+- An anvil.
+- Weapon displays.
+- Magical crafting equipment.
+- Skill-related objects.
+
+### Concept
+
+Skills are represented as abilities or equipment.
+
+The player discovers different crafting stations.
+
+Each station represents a technical category.
+
+### Skill categories
+
+**Intelligence — AI / Machine Learning**
+- Machine Learning.
+- Deep Learning.
+- NLP.
+- Computer Vision.
+- Generative AI.
+- LLMs.
+
+**Engineering — Software Development**
+- Python.
+- JavaScript / TypeScript.
+- React.
+- Next.js.
+- Backend development.
+- API integration.
+
+**Arcane Arts — AI Systems**
+- AI Agents.
+- RAG.
+- Agentic workflows.
+- Model integration.
+- Automation.
+
+**Craftsmanship — Tools and Infrastructure**
+- Git / GitHub.
+- Docker.
+- AWS.
+- MongoDB.
+- Development tools.
+
+These are proposed categories. Only display technologies that accurately represent actual experience.
+
+### Interaction
+
+The player approaches a crafting station.
+
+Press E.
+
+A panel appears displaying:
+- Skill name.
+- Short description.
+- Proficiency level.
+- Relevant technologies.
+- Related projects.
+
+Use visual proficiency indicators, but avoid inventing numerical skill ratings.
+
+---
+
+## 4.4 The Forgotten Dungeons — Projects
+
+**Purpose:** The most important portfolio section.
+
+This location should receive the most development attention.
+
+### Environment
+
+An ancient underground dungeon with multiple chambers.
+
+Each chamber contains a project.
+
+Every project has:
+- A distinct entrance.
+- A unique visual identity.
+- An interactive object or encounter.
+- A project information panel.
+
+### Dungeon structure
+
+Each project should be represented as a separate chamber.
+
+Example:
+
+**Dungeon 01 — The Machine Awakens**
+
+Represents an AI/ML project.
+
+**Dungeon 02 — The Architect's Workshop**
+
+Represents an application development project.
+
+**Dungeon 03 — The Lost Intelligence**
+
+Represents an AI agent or automation project.
+
+These are illustrative names. Actual project names should be preserved in the portfolio.
+
+### Project discovery
+
+When the player enters a chamber:
+
+1. The environment transitions into the project area.
+2. A project-related object or boss becomes visible.
+3. The player approaches the object.
+4. An interaction prompt appears.
+5. The project information panel opens.
+
+### Project information panel
+
+Every project should display:
+
+- Project name.
+- Project thumbnail or screenshot.
+- Overview.
+- Problem statement.
+- Solution.
+- Technologies used.
+- Key features.
+- Development challenges.
+- Results or measurable impact, where available.
+- GitHub repository.
+- Live demo.
+
+### Optional boss encounters
+
+A project may have a small interactive challenge.
+
+For example:
+- An AI project may involve solving a simple logic puzzle.
+- A backend project may involve connecting a series of nodes.
+- A computer vision project may involve identifying an object.
+
+Completing the challenge unlocks a special project achievement.
+
+**Important:** Boss battles should be optional. The visitor must be able to access project information without completing combat.
+
+---
+
+## 4.5 The Hall of Echoes — Experience
+
+**Purpose:** Display professional experience.
+
+### Environment
+
+An ancient hall containing statues, paintings and historical records.
+
+Each major experience is represented by a memory or character.
+
+### NPC interaction
+
+The player approaches an NPC.
+
+The NPC explains a particular professional experience.
+
+### Information displayed
+
+- Organization.
+- Role.
+- Duration.
+- Responsibilities.
+- Technologies used.
+- Important contributions.
+- Achievements.
+
+Experience should be displayed chronologically.
+
+Use an interactive timeline inside the information panel.
+
+Internships, employment, research experience and significant collaborations can each have their own entry.
+
+---
+
+## 4.6 The Eternal Gate — Contact
+
+**Purpose:** Convert interested visitors into professional contacts.
+
+### Environment
+
+A massive ancient castle gate overlooking a distant kingdom.
+
+The gate should have a strong visual presence.
+
+A guardian NPC stands near the entrance.
+
+### Interaction
+
+Interacting with the guardian opens the final contact panel.
+
+### Information displayed
+
+- Professional email.
+- LinkedIn.
+- GitHub.
+- Resume download.
+- Other relevant professional links.
+
+### Primary actions
+
+- Download Resume.
+- Connect on LinkedIn.
+- View GitHub.
+- Send Email.
+
+The contact interface should be simple and immediately usable.
+
+---
+
+# 5. Gameplay and Controls
+
+## 5.1 Movement
+
+The player controls a character in the isometric environment.
+
+Desktop controls:
+
+| Key | Action |
+|---|---|
+| W / Arrow Up | Move up |
+| S / Arrow Down | Move down |
+| A / Arrow Left | Move left |
+| D / Arrow Right | Move right |
+| E | Interact |
+| Esc | Pause / settings |
+| Shift | Optional sprint |
+
+Movement should be smooth and responsive.
+
+The player should not feel like they are controlling a slow character.
+
+## 5.2 Character design
+
+The player character should be a mysterious adventurer.
+
+Suggested appearance:
+- Dark medieval cloak.
+- Hooded silhouette.
+- Small backpack.
+- Leather armour.
+- A glowing lantern or magical object.
+
+The character should have:
+- Idle animation.
+- Walking animation.
+- Running animation.
+- Interaction animation.
+- Optional discovery animation.
+
+The character should be stylized rather than realistic.
+
+## 5.3 Interaction system
+
+All interactive objects should use a consistent interaction system.
+
+When the player approaches an object:
+
+- An interaction icon appears.
+- A short label appears.
+- The E key indicator is displayed.
+
+Example:
+
+[ E ] Speak to the Archivist
+
+Interaction should work with:
+- NPCs.
+- Doors.
+- Bonfires.
+- Books.
+- Crafting stations.
+- Project objects.
+- Noticeboards.
+- Collectibles.
+
+## 5.4 NPC dialogue
+
+Dialogue should use a Soulslike-inspired interface.
+
+Features:
+- Character name.
+- Dialogue text.
+- Small portrait or character model.
+- Continue button.
+- Close dialogue option.
+
+Dialogue should be short and engaging.
+
+Do not use lengthy fictional dialogue to hide actual portfolio information.
+
+## 5.5 Quest system
+
+A compact quest tracker in the HUD shows the current quest, its next step and one marker per quest. There is no separate journal screen, to keep text on screen to a minimum.
+
+Example quests:
+
+**The First Flame**
+- Discover the Ashen Camp.
+- Learn about the adventurer.
+
+**Knowledge of the Ancients**
+- Visit the Academy.
+- Discover academic history.
+
+**The Master's Forge**
+- Explore the Forge.
+- Discover technical abilities.
+
+**The Lost Creations**
+- Enter the Forgotten Dungeons.
+- Discover the projects.
+
+**Echoes of the Past**
+- Visit the Hall of Echoes.
+- Discover professional experience.
+
+**Beyond the Eternal Gate**
+- Discover contact information.
+
+Quests are optional navigation guidance, not mandatory gates.
+
+## 5.6 Achievement system
+
+Suggested achievements:
+
+| Achievement | Requirement |
+|---|---|
+| First Steps | Start the journey |
+| The Explorer | Discover three locations |
+| Master Craftsman | Discover all skill categories |
+| Dungeon Crawler | Discover all projects |
+| Keeper of Memories | Discover experience |
+| The Archivist | Discover education |
+| The Final Flame | Visit the Eternal Gate |
+| The Forgotten Legend | Discover everything |
+
+Achievements should unlock automatically.
+
+A subtle notification appears when an achievement is earned.
+
+---
+
+# 6. User Interface Design
+
+The interface should feel like an RPG rather than a conventional website.
+
+However, it must remain readable and accessible.
+
+## 6.1 Main gameplay HUD
+
+The main screen should have the following layout.
+
+**Top-left**
+- Player portrait.
+- Player name.
+- Small status indicator.
+
+**Top-right**
+- Current location name.
+
+**Bottom-left**
+- Compact quest tracker: quest name, next step, one marker per quest.
+
+**Bottom-centre**
+- Interaction prompt.
+- Contextual controls.
+
+**Bottom-right**
+- Portfolio Overview shortcut.
+- Settings shortcut.
+
+Avoid displaying too many elements simultaneously.
+
+## 6.2 Information panels
+
+All portfolio information should open through a consistent panel system.
+
+Design:
+- Dark translucent background.
+- Parchment or muted gold typography.
+- Clear headings.
+- Subtle decorative borders.
+- Smooth entrance and exit animations.
+- Scrollable content.
+
+Project panels may be larger and include screenshots.
+
+All text must remain readable.
+
+## 6.3 Pause menu
+
+Pressing Esc opens the pause menu.
+
+Options:
+- Resume.
+- Portfolio Overview.
+- Settings.
+- Restart Journey.
