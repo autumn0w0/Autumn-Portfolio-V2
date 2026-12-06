@@ -1,15 +1,15 @@
 // Life around the Ashen Camp: the clearings between the five roads, and who lives in them.
 //   upper left  - a sand volleyball court (Ser Bumpwell and Old Wynn, mid-rally)
-//   upper right - a little beach, half sand and half water, with Pebble the otter
-//   lower right - the camp kitchen: tent, cookfire, Snorlax and a small spider
-//   bottom      - an overgrown, half-ruined arcade
+//   upper right - a little beach, half sand and half water, with Nibbles the shark
+//   lower right - the camp kitchen: tent, cookfire and Tank the tortoise
+//   bottom      - an overgrown, half-ruined arcade, guarded by an ancient robot spider
 //   lower left  - the training yard (built in camp.js)
 //   centre      - Akhilesh by the fire, with his two cats
 // Zones are in screen space (sx east, sy north), like everything else in camp.js.
 import * as THREE from 'three';
 import { S, faceScreen, glowTexture } from './geo.js';
 import { buildAdventurer } from './player.js';
-import { Fire } from './effects.js';
+import { Fire, textSprite } from './effects.js';
 import * as P from './props.js';
 import { trialCleared } from '../game/build.js';
 
@@ -155,7 +155,7 @@ const knightLines = (() => {
       'You can’t scroll this portfolio. You have to walk it. I think that’s beautiful. My knees disagree.',
       'Every time someone opens this page, the rally starts over. This is rally number ten thousand. Probably. I stopped counting at two.',
       'Don’t tell Wynn, but I practise my serve in the training yard. On the dummy. The dummy did not enjoy it.',
-      'Have you been to the beach? There’s an otter. The otter is the real main character here.',
+      'Have you been to the beach? There’s a shark. With legs. The shark is the real main character here.',
       'Go and say hi to Akhilesh by the fire. He’ll pretend he didn’t build me.',
       'Psst. Somebody dropped a note by the old wall out west, past the court. You didn’t hear it from me. You heard it from a knight in a bucket.',
       'I’m not sweating. The helmet is sweating. There’s a difference.',
@@ -180,12 +180,12 @@ const wynnLines = cycler(
     'Forty years on the road, and I end up as a setter. The kingdom has a sense of humour.',
     'The trick is soft hands. Same with people. Same with code, he tells me.',
     'Bumpwell thinks he’s winning. I let him think it. It keeps the rally going.',
-    'There’s an otter down at the beach who plays better than both of us.',
+    'There’s a shark down at the beach who plays better than both of us.',
     'Every rally ends. The good ones teach you something before they do.',
     'Akhilesh plays too, when he thinks nobody is watching. Terrible serve. Wonderful spirit.',
     'Stretch before you take the Gate road. Trust an old man on this.',
     'Sand gets everywhere. Your boots, your pack, your soul.',
-    'Win or lose, we eat at the cookfire after. Snorlax always gets there first.',
+    'Win or lose, we eat at the cookfire after. Tank always gets there first. Nobody knows how.',
     'Ten thousand rallies, and that net has never moved an inch. I respect that net.',
     'Go on, wanderer. The kingdom won’t explore itself. Well, it might. But you’d miss it.',
   ],
@@ -274,11 +274,19 @@ function buildCourt({ scene, b, addCol, updaters, interactables }) {
   shadow.rotation.x = -Math.PI / 2;
   scene.add(shadow);
 
-  const SX = [-2.05, 2.05]; // across the net
-  const face = [1, -1];
+  // The match: they rally back and forth; now and then one of them misses, the ball drops on their side,
+  // the winner celebrates, and they walk round the net and swap ends. The winner serves the next rally.
+  const sideOf = [1, -1]; // which end of the court each player is on: [Ser Bumpwell, Old Wynn]
+  const SX = sideOf.map((s) => s * 2.05); // across the net
+  const face = sideOf.map((s) => -s);
+  const facing = (i) => faceScreen(-sideOf[i] * CA[0], -sideOf[i] * CA[1] - 0.25);
   const syOf = (i, time) => (i ? Math.sin(time * 0.71 + 2) : Math.sin(time * 0.93)) * 0.75; // along the net
   const hand = (i, time) => ({ sx: SX[i] + face[i] * 0.3, sy: syOf(i, time) });
   const H = 1.25; // seconds per pass
+  const MIN_PASSES = 5; // a rally lasts at least this many passes
+  const MISS_CHANCE = 0.1; // chance each pass after that is missed
+  const DROP = 2.4; // seconds of bouncing ball and celebrating
+  const SWAP = 5; // seconds to walk round the net
   const cols = [0, 1].map((i) => {
     const q = cAt(SX[i], 0);
     const c = { x: q.x, z: q.z, r: 0.42 };
@@ -291,53 +299,174 @@ function buildCourt({ scene, b, addCol, updaters, interactables }) {
   ];
   its.forEach((it) => interactables.push(it));
   const rigs = [knight, wynn];
-  const last = [0, 0];
+  const lerpAng = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
+  const heading = [facing(0), facing(1)];
+  const posA = [SX[0], SX[1]]; // where each player stands: a = across the net, n = along it
+  const posN = [0, 0];
+  const lastPos = [null, null];
 
-  updaters.push((dt, t) => {
-    const k = Math.floor(t / H);
-    const p = t / H - k;
-    const from = k % 2;
-    const to = 1 - from;
-    const a = hand(from, k * H);
-    const c = hand(to, (k + 1) * H);
-    const sx = a.sx + (c.sx - a.sx) * p;
-    const sy = a.sy + (c.sy - a.sy) * p;
-    const y = 2.0 + 2.5 * 4 * p * (1 - p);
+  // put player i at court spot (a, n) and pose them
+  const place = (i, a, n, dt, t, { reach = 0, walk = 0, cheer = 0, slump = 0, turnTo = null } = {}) => {
+    const r = rigs[i];
+    const q = cAt(a, n);
+    const lp = lastPos[i] || q;
+    const speed = Math.hypot(q.x - lp.x, q.z - lp.z) / Math.max(dt, 1e-3);
+    lastPos[i] = q;
+    posA[i] = a;
+    posN[i] = n;
+    const want = turnTo !== null ? turnTo : speed > 0.3 && walk ? Math.atan2(q.x - lp.x, q.z - lp.z) : facing(i);
+    heading[i] = lerpAng(heading[i], want, Math.min(1, dt * 8));
+    r.root.rotation.y = heading[i];
+    if (r.light) r.light.intensity = 9 + Math.sin(t * 13 + i * 2) * 0.6 + Math.sin(t * 7.1 + i) * 0.4;
+    const hop = cheer ? Math.abs(Math.sin(t * 8)) * 0.14 * cheer : 0;
+    r.root.position.set(q.x, reach * reach * 0.14 + hop, q.z);
+    r.arms.forEach((arm, j) => {
+      arm.rotation.x = -0.35 - reach * 2.5 - cheer * (2.5 + Math.sin(t * 10 + j) * 0.2) + slump * 0.45;
+      arm.rotation.z = (j ? -1 : 1) * (0.12 + reach * 0.15 + cheer * 0.25);
+    });
+    const step = Math.max(walk, Math.min(1, speed * 1.2));
+    r.legs.forEach((leg, j) => (leg.rotation.x = Math.sin(t * 9 + j * Math.PI) * 0.45 * step));
+    r.body.position.y = Math.abs(Math.sin(t * 9)) * 0.03 * step;
+    r.head.rotation.x = -0.35 * reach + slump * 0.45;
+    r.head.rotation.y = slump * Math.sin(t * 6) * 0.3;
+    cols[i].x = q.x;
+    cols[i].z = q.z;
+    its[i].x = q.x;
+    its[i].z = q.z;
+  };
+  const setBall = (sx, sy, y, t, spin = 1) => {
     const w = cAt(sx, sy);
     ball.position.set(w.x, y, w.z);
-    ball.rotation.set(t * 5, t * 3, 0);
+    ball.rotation.set(t * 5 * spin, t * 3 * spin, 0);
     shadow.position.set(w.x, 0.04, w.z);
-    shadow.material.opacity = 0.35 - (y - 2) * 0.06;
+    shadow.material.opacity = Math.max(0.05, 0.35 - (y - 0.17) * 0.06);
+  };
+  // a walk along court waypoints [[a, n], ...], f from 0 to 1
+  const along = (pts, f) => {
+    const seg = pts.slice(1).map((p, k) => Math.hypot(p[0] - pts[k][0], p[1] - pts[k][1]));
+    let d = f * seg.reduce((x, y) => x + y, 0);
+    for (let k = 0; k < seg.length; k++) {
+      if (d <= seg[k] || k === seg.length - 1) {
+        const u = seg[k] ? Math.min(1, d / seg[k]) : 1;
+        return [pts[k][0] + (pts[k + 1][0] - pts[k][0]) * u, pts[k][1] + (pts[k + 1][1] - pts[k][1]) * u];
+      }
+      d -= seg[k];
+    }
+    return pts[pts.length - 1];
+  };
 
-    rigs.forEach((r, i) => {
-      const s = syOf(i, t);
-      const q = cAt(SX[i], s);
-      const moving = Math.abs(s - last[i]) / Math.max(dt, 1e-3);
-      last[i] = s;
-      // how close this player is to touching the ball
-      const reach = i === from ? clamp01(1 - p / 0.16) : clamp01((p - 0.78) / 0.22);
-      r.root.position.set(q.x, reach * reach * 0.14, q.z);
-      r.arms.forEach((arm, j) => {
-        arm.rotation.x = -0.35 - reach * 2.5;
-        arm.rotation.z = (j ? -1 : 1) * (0.12 + reach * 0.15);
-      });
-      const step = Math.min(1, moving * 1.5);
-      r.legs.forEach((leg, j) => (leg.rotation.x = Math.sin(t * 9 + j * Math.PI) * 0.45 * step));
-      r.body.position.y = Math.abs(Math.sin(t * 9)) * 0.03 * step;
-      r.head.rotation.x = -0.35 * reach;
-      cols[i].x = q.x;
-      cols[i].z = q.z;
-      its[i].x = q.x;
-      its[i].z = q.z;
-    });
+  let mode = 'rally';
+  let mt = 0; // time in the current mode
+  let serve = 0; // who serves the first pass of the rally
+  let passK = -1;
+  let miss = null; // { from, to, target } when the current pass will be missed
+  let loser = -1;
+  let land = null; // where the missed ball came down, and which way it was going
+  let paths = null;
+
+  updaters.push((dt, t) => {
+    mt += dt;
+
+    if (mode === 'rally') {
+      const k = Math.floor(mt / H);
+      if (k !== passK) {
+        if (miss) {
+          // the missed ball has landed
+          loser = miss.to;
+          land = miss;
+          mode = 'drop';
+          mt = 0;
+        } else {
+          passK = k;
+          const from = (k + serve) % 2;
+          const to = 1 - from;
+          if (k >= MIN_PASSES && Math.random() < MISS_CHANCE) {
+            const c = hand(to, (k + 1) * H);
+            const side = c.sy > 0 ? -1 : 1; // drop it on the open side, away from him
+            miss = { from, to, start: hand(from, k * H), target: { sx: SX[to] - face[to] * 0.5, sy: c.sy + side * 1.0 } };
+          }
+        }
+      }
+    }
+
+    if (mode === 'rally') {
+      const k = passK;
+      const p = clamp01(mt / H - k);
+      const from = (k + serve) % 2;
+      const to = 1 - from;
+      const a = hand(from, k * H);
+      const c = miss ? miss.target : hand(to, (k + 1) * H);
+      const y = miss ? 2.0 + (0.17 - 2.0) * p + 2.5 * 4 * p * (1 - p) : 2.0 + 2.5 * 4 * p * (1 - p);
+      setBall(a.sx + (c.sx - a.sx) * p, a.sy + (c.sy - a.sy) * p, y, t);
+      ball.scale.setScalar(Math.min(1, mt / 0.3)); // pops back in at the serve
+      for (let i = 0; i < 2; i++) {
+        const reach = i === from ? clamp01(1 - p / 0.16) : clamp01((p - 0.78) / 0.22);
+        place(i, SX[i], syOf(i, mt), dt, t, { reach });
+      }
+    } else if (mode === 'drop') {
+      // the ball bounces and rolls; the winner cheers, the loser hangs his head
+      const d = mt;
+      const dx = land.target.sx - land.start.sx;
+      const dy = land.target.sy - land.start.sy;
+      const dl = Math.hypot(dx, dy) || 1;
+      const roll = 0.8 * (1 - Math.exp(-d * 2));
+      setBall(land.target.sx + (dx / dl) * roll, land.target.sy + (dy / dl) * roll, 0.17 + Math.abs(Math.sin(d * 7)) * 0.6 * Math.exp(-d * 2.5), t, Math.exp(-d * 2));
+      for (let i = 0; i < 2; i++) {
+        const won = i !== loser;
+        place(i, posA[i], posN[i], dt, t, { cheer: won ? clamp01(1.6 - d) : 0, slump: won ? 0 : clamp01(d * 3) * clamp01((DROP - d) * 2) });
+      }
+      if (mt >= DROP) {
+        // plan the walk round the net: one round each end, so they don't bump into each other
+        paths = [0, 1].map((i) => {
+          const aNew = -sideOf[i] * 2.05;
+          const nS = i === 0 ? 2.15 : -2.15;
+          return [
+            [posA[i], posN[i]],
+            [posA[i], nS],
+            [aNew, nS],
+            [aNew, syOf(i, 0)],
+          ];
+        });
+        mode = 'swap';
+        mt = 0;
+      }
+    } else if (mode === 'swap') {
+      const f = sstep(mt / SWAP, 0, 1);
+      for (let i = 0; i < 2; i++) {
+        const [a, n] = along(paths[i], f);
+        place(i, a, n, dt, t, { walk: f < 1 ? 1 : 0 });
+      }
+      ball.scale.setScalar(clamp01((SWAP - mt) / 0.4)); // tidied away before the next serve
+      if (mt >= SWAP) {
+        for (let i = 0; i < 2; i++) {
+          sideOf[i] = -sideOf[i];
+          SX[i] = sideOf[i] * 2.05;
+          face[i] = -sideOf[i];
+        }
+        serve = 1 - loser; // the winner serves
+        mode = 'rally';
+        mt = 0;
+        passK = -1;
+        miss = null;
+      }
+    }
   });
+}
+
+// The same lantern the player carries, but hung from the belt so it stays put while they play.
+function hipLantern(r) {
+  const lan = r.light && r.light.parent;
+  if (!lan) return;
+  r.torso.add(lan);
+  lan.position.set(0.3, 0.02, 0.16);
+  lan.rotation.set(0, 0, 0.08);
 }
 
 // Ser Bumpwell: a stocky knight in crimson-and-charcoal plate, slab-faced great helm with an amber visor,
 // and two swords crossed on his back.
 function makeKnight() {
-  const r = buildAdventurer({ cloak: 0x8e2a24, trim: 0xd8a84a, leather: 0x2e2a2c, boots: 0x1e1b1c, pack: false, lantern: false });
-  r.root.rotation.y = faceScreen(CA[0], CA[1] - 0.25);
+  const r = buildAdventurer({ cloak: 0x8e2a24, trim: 0xd8a84a, leather: 0x2e2a2c, boots: 0x1e1b1c, pack: false, lantern: true });
+  r.root.rotation.y = faceScreen(-CA[0], -CA[1] - 0.25);
   r.head.children.forEach((c) => (c.visible = false));
   // no cloak for this one: hide the rig's cloak, hem, mantle and clasp
   r.torso.children.forEach((c) => {
@@ -425,19 +554,181 @@ function makeKnight() {
   part(r.torso, new THREE.CylinderGeometry(0.045, 0.045, 0.03, 8), brass, 0, 0.38, 0.32)
     .rotation.x = Math.PI / 2; // buckle where the straps cross
 
+  hipLantern(r);
   return r;
 }
 
-// Old Wynn: a weathered ranger with a grey beard and a whistle.
+// Wynn: a wandering knight in a long brown coat over charcoal plate, a steel helm with a black
+// face plate and glowing red eyes, a steel staff slung across his back, and four small purple
+// suns orbiting him. Hands empty.
 function makeWynn() {
-  const r = buildAdventurer({ cloak: 0x2f5a5e, trim: 0xc9b27a, leather: 0x5a4632, boots: 0x2a201a, pack: false, lantern: false, eyes: 0xbfe8ff });
-  r.root.rotation.y = faceScreen(-CA[0], -CA[1] - 0.25);
-  const beard = part(r.head, new THREE.ConeGeometry(0.11, 0.3, 6), lam(0xb8b2a6), 0, -0.2, 0.15);
-  beard.rotation.x = Math.PI + 0.25;
-  part(r.torso, new THREE.CylinderGeometry(0.025, 0.025, 0.09, 6), lam(0xd8c070), 0.06, 0.42, 0.27).rotation.x = Math.PI / 2;
+  const r = buildAdventurer({ cloak: 0x7a4a2c, trim: 0x5a3420, leather: 0x2e2c34, boots: 0x24222a, pack: false, lantern: true });
+  r.root.rotation.y = faceScreen(CA[0], CA[1] - 0.25);
+  r.head.children.forEach((c) => (c.visible = false));
+  // hide the rig's cloak, hem, mantle and clasp: the long coat below replaces them
+  r.torso.children.forEach((c) => {
+    const t = c.geometry && c.geometry.type;
+    const g = c.geometry && c.geometry.parameters;
+    if (t === 'TorusGeometry' || t === 'SphereGeometry' || (g && (g.openEnded || g.radiusBottom === 0.42))) c.visible = false;
+  });
+
+  const coat = lam(0x7a4a2c);
+  const coatDk = lam(0x5a3420);
+  const char = lam(0x3a3842);
+  const charDk = lam(0x26242c);
+  const steel = lam(0x8a8e96, { emissive: 0x101214 });
+  const steelDk = lam(0x5e626a);
+  const leather = lam(0x6a4428);
+  const black = basic(0x0a0a0c);
+  const redEye = basic(0xff2a1a);
+
+  r.torso.scale.set(1.14, 1, 1.12);
+
+  // ---- armor under the coat: segmented charcoal plate ----
+  const chest = part(r.torso, new THREE.CylinderGeometry(0.29, 0.25, 0.4, 6), char, 0, 0.48, 0.02);
+  chest.rotation.y = Math.PI / 6;
+  part(r.torso, new THREE.BoxGeometry(0.26, 0.12, 0.06), charDk, 0, 0.36, 0.25); // chest plate edge
+  part(r.torso, new THREE.CylinderGeometry(0.25, 0.27, 0.18, 6), charDk, 0, 0.2, 0).rotation.y = Math.PI / 6; // waist plates
+  part(r.torso, new THREE.CylinderGeometry(0.28, 0.28, 0.07, 7), leather, 0, 0.07, 0); // belt
+  part(r.torso, new THREE.BoxGeometry(0.2, 0.2, 0.06), charDk, 0, -0.06, 0.23).rotation.x = 0.1; // front tasset
+
+  // ---- long open coat: side panels, lapels, high collar, long skirt ----
+  for (const s of [-1, 1]) {
+    // side/front panels leave the middle open so the armor shows
+    part(r.torso, new THREE.BoxGeometry(0.15, 0.5, 0.52), coat, s * 0.25, 0.42, 0);
+    // lapel folded back
+    const lapel = part(r.torso, new THREE.BoxGeometry(0.1, 0.3, 0.04), coatDk, s * 0.17, 0.52, 0.27);
+    lapel.rotation.z = s * 0.25;
+    // collar wings
+    const wing = part(r.torso, new THREE.BoxGeometry(0.06, 0.26, 0.22), coat, s * 0.24, 0.74, -0.04);
+    wing.rotation.z = s * -0.25;
+    // long skirt panels down to the knees, flaring slightly
+    const skirt = part(r.torso, new THREE.BoxGeometry(0.2, 0.66, 0.48), coat, s * 0.2, -0.24, 0);
+    skirt.rotation.z = s * 0.07;
+    part(r.torso, new THREE.BoxGeometry(0.03, 0.62, 0.02), coatDk, s * 0.11, -0.24, 0.24); // front edge
+  }
+  part(r.torso, new THREE.BoxGeometry(0.52, 0.5, 0.1), coat, 0, 0.42, -0.23);   // back panel
+  part(r.torso, new THREE.BoxGeometry(0.5, 0.66, 0.1), coatDk, 0, -0.24, -0.22); // back skirt
+  const collar = part(r.torso, new THREE.BoxGeometry(0.52, 0.26, 0.07), coat, 0, 0.76, -0.2);
+  collar.rotation.x = -0.3; // tall collar rising behind the helm
+
+  // ---- helm: rounded steel dome, black face plate, glowing red eyes ----
+  part(r.head, new THREE.CylinderGeometry(0.23, 0.24, 0.3, 8), steel, 0, 0.0, 0);
+  const dome = part(r.head, new THREE.SphereGeometry(0.23, 8, 5, 0, TAU, 0, Math.PI / 2), steel, 0, 0.15, 0);
+  dome.scale.y = 1.15;
+  part(r.head, new THREE.BoxGeometry(0.06, 0.3, 0.48), steelDk, 0, 0.22, 0); // center ridge
+  part(r.head, new THREE.BoxGeometry(0.38, 0.06, 0.1), steelDk, 0, 0.1, 0.2); // brow
+  part(r.head, new THREE.BoxGeometry(0.32, 0.16, 0.06), black, 0, 0.0, 0.215, false); // eye band
+  part(r.head, new THREE.BoxGeometry(0.15, 0.16, 0.06), black, 0, -0.14, 0.215, false); // T-shaped mouth plate
+  for (const s of [-1, 1]) {
+    // angry slanted red eyes
+    const eye = part(r.head, new THREE.BoxGeometry(0.07, 0.035, 0.02), redEye, s * 0.07, 0.01, 0.25, false);
+    eye.rotation.z = s * 0.3;
+    // cheek guards beside the face plate
+    part(r.head, new THREE.BoxGeometry(0.06, 0.26, 0.12), steel, s * 0.19, -0.08, 0.15);
+    // round ear discs
+    part(r.head, new THREE.CylinderGeometry(0.07, 0.07, 0.04, 8), steelDk, s * 0.24, 0.0, -0.02).rotation.z = Math.PI / 2;
+  }
+  part(r.head, new THREE.CylinderGeometry(0.18, 0.24, 0.1, 8), charDk, 0, -0.24, 0); // gorget
+
+  // ---- arms: big coat sleeves, dark cuffs, charcoal gauntlets (hands empty) ----
+  r.arms.forEach((a, i) => {
+    const s = i ? 1 : -1;
+    a.children[0].material = coat;
+    part(a, new THREE.BoxGeometry(0.26, 0.2, 0.26), coat, s * 0.03, -0.02, 0); // shoulder bulk
+    part(a, new THREE.BoxGeometry(0.2, 0.3, 0.2), coat, 0, -0.28, 0);          // sleeve
+    part(a, new THREE.BoxGeometry(0.21, 0.07, 0.21), coatDk, 0, -0.44, 0);    // cuff
+    part(a, new THREE.BoxGeometry(0.17, 0.17, 0.17), charDk, 0, -0.56, 0.01); // gauntlet
+  });
+
+  // ---- legs: charcoal plate with knee guards and heavy boots ----
+  r.legs.forEach((l) => {
+    l.children[0].material = char;
+    part(l, new THREE.BoxGeometry(0.19, 0.13, 0.12), charDk, 0, -0.42, 0.08).rotation.x = 0.2;
+    part(l, new THREE.BoxGeometry(0.21, 0.24, 0.24), charDk, 0, -0.6, 0.03);
+    part(l, new THREE.BoxGeometry(0.22, 0.08, 0.3), charDk, 0, -0.7, 0.06); // boot toe
+  });
+
+  // ---- steel staff slung diagonally across his back ----
+  const staff = new THREE.Group();
+  r.torso.add(staff);
+  staff.position.set(0, 0.3, -0.32); // behind the coat (front is +z)
+  staff.rotation.z = -0.7;           // top end over his left shoulder (viewer's right)
+
+  part(staff, new THREE.CylinderGeometry(0.035, 0.035, 1.6, 6), steel, 0, 0, 0); // shaft
+  for (const y of [-0.8, 0.8]) part(staff, new THREE.CylinderGeometry(0.045, 0.045, 0.14, 6), steelDk, 0, y, 0); // end caps
+  for (const y of [-0.42, 0.42]) part(staff, new THREE.CylinderGeometry(0.044, 0.044, 0.1, 6), leather, 0, y, 0); // grip wraps
+
+  // cord dangling from the upper wrap, counter-rotated so it hangs straight down
+  const cord = new THREE.Group();
+  staff.add(cord);
+  cord.position.set(0, 0.42, 0.02);
+  cord.rotation.z = 0.7;
+  part(cord, new THREE.BoxGeometry(0.015, 0.22, 0.015), leather, 0.02, -0.11, 0);
+  part(cord, new THREE.BoxGeometry(0.03, 0.05, 0.03), steelDk, 0.02, -0.24, 0); // metal tip
+
+  // ---- four small purple suns orbiting him ----
+  const orbit = new THREE.Group();
+  r.root.add(orbit); // on the root, so the torso scale and walk animation don't affect it
+
+  const glowMat = (color, opacity) => new THREE.MeshBasicMaterial({
+    color, transparent: true, opacity,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  const coreMat = new THREE.MeshBasicMaterial({ color: 0xf2d8ff }); // white-hot center
+  const innerMat = glowMat(0xc070ff, 0.55);  // bright violet glow
+  const outerMat = glowMat(0x7a3cff, 0.2);   // wide soft halo
+  const rayMat = glowMat(0xd090ff, 0.45);    // light rays
+
+  const SUN_COUNT = 4;
+  const ORBIT_RADIUS = 0.8;   // distance from his body
+  const ORBIT_HEIGHT = 0.95;  // around chest height
+  const ORBIT_SPEED = 0.6;    // radians per second
+  const suns = [];
+
+  for (let k = 0; k < SUN_COUNT; k++) {
+    const sun = new THREE.Group();
+    orbit.add(sun);
+
+    const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.06, 1), coreMat);
+    const inner = new THREE.Mesh(new THREE.IcosahedronGeometry(0.1, 1), innerMat);
+    const outer = new THREE.Mesh(new THREE.IcosahedronGeometry(0.17, 1), outerMat);
+    sun.add(core, inner, outer);
+
+    // rays: crossed thin spikes that spin around the core
+    const rays = new THREE.Group();
+    sun.add(rays);
+    for (let j = 0; j < 4; j++) {
+      const ray = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.018, 0.018), rayMat);
+      ray.rotation.z = (j / 4) * Math.PI;
+      rays.add(ray);
+    }
+
+    [core, inner, outer, ...rays.children].forEach((m) => (m.frustumCulled = false));
+    suns.push({ sun, inner, outer, rays, angle: (k / SUN_COUNT) * TAU, phase: k * 1.7 });
+  }
+
+  // animates itself every frame it's drawn, so you don't need to touch your game loop
+  suns[0].sun.children[0].onBeforeRender = () => {
+    const t = performance.now() / 1000;
+    for (const s of suns) {
+      const a = s.angle + t * ORBIT_SPEED;
+      s.sun.position.set(
+        Math.cos(a) * ORBIT_RADIUS,
+        ORBIT_HEIGHT + Math.sin(a) * 0.18 + Math.sin(t * 1.3 + s.phase) * 0.05, // tilted ring + bob
+        Math.sin(a) * ORBIT_RADIUS
+      );
+      const pulse = 1 + 0.12 * Math.sin(t * 3 + s.phase);
+      s.inner.scale.setScalar(pulse);
+      s.outer.scale.setScalar(1 + 0.2 * Math.sin(t * 2.2 + s.phase));
+      s.rays.rotation.set(t * 0.8, t * 1.4 + s.phase, t * 1.1); // rays spin in 3D
+      s.rays.scale.setScalar(0.85 + 0.25 * Math.sin(t * 4 + s.phase));
+    }
+  };
+
+  hipLantern(r);
   return r;
 }
-
 // ---------------- the beach (upper right) ----------------
 function buildBeach({ scene, b, addCol, updaters, interactables, rand }) {
   // water: a rippling disc under the sand; the terrain hides everything but the pool
@@ -544,44 +835,110 @@ function buildBeach({ scene, b, addCol, updaters, interactables, rand }) {
     }
   }
 
-  buildOtter({ scene, updaters, interactables, towel: beachAt(-1.0, -0.3) });
+  buildShark({ scene, updaters, interactables, towel: beachAt(-1.0, -0.3) });
 }
 
-// Pebble, a small otter: two minutes on the sand, then two minutes floating in the water, and round again.
-function buildOtter({ scene, updaters, interactables, towel }) {
+// Nibbles, a chubby little shark: two minutes on the sand, then two minutes cruising the water, and round again.
+function buildShark({ scene, updaters, interactables, towel }) {
   const root = new THREE.Group();
   const core = new THREE.Group();
   root.add(core);
   scene.add(root);
-  const fur = lam(0x6b4a32);
-  const cream = lam(0xc8ac88);
-  const dark = basic(0x0c0806);
-  // built lying down: head to +Z, tail to -Z
-  part(core, new THREE.SphereGeometry(1, 10, 8), fur).scale.set(0.18, 0.16, 0.34);
-  part(core, new THREE.SphereGeometry(1, 8, 6), cream, 0, -0.05, 0.05).scale.set(0.14, 0.12, 0.28);
-  const head = new THREE.Group();
-  head.position.set(0, 0.05, 0.36);
-  core.add(head);
-  part(head, new THREE.SphereGeometry(0.14, 9, 7), fur);
-  part(head, new THREE.SphereGeometry(0.075, 7, 5), cream, 0, -0.04, 0.1).scale.set(1.2, 0.85, 0.9);
-  part(head, new THREE.BoxGeometry(0.06, 0.035, 0.03), dark, 0, -0.01, 0.17, false);
+  const grey = lam(0x7f93a3);
+  const greyDk = lam(0x5d6f80);
+  const cream = lam(0xe6dfc8);
+  const eyeMat = basic(0x0c0a10);
+  const shine = basic(0xffffff);
+  const mouthMat = basic(0x5a1a26);
+  const toothMat = basic(0xf6f2e8);
+  // built standing: head to +Z, tail to -Z, core origin at the middle of the body
+
+  // ---- body and belly ----
+  part(core, new THREE.SphereGeometry(1, 10, 8), grey).scale.set(0.27, 0.25, 0.36);
+  part(core, new THREE.SphereGeometry(1, 8, 6), cream, 0, -0.08, 0.04).scale.set(0.22, 0.19, 0.3);
+
+  // gills: three slits on each side
   for (const s of [-1, 1]) {
-    part(head, new THREE.SphereGeometry(0.022, 6, 4), dark, s * 0.065, 0.045, 0.115, false);
-    part(head, new THREE.SphereGeometry(0.035, 6, 4), fur, s * 0.1, 0.1, -0.02);
+    for (let i = 0; i < 3; i++) {
+      const g = part(core, new THREE.BoxGeometry(0.012, 0.12, 0.025), greyDk, s * 0.25, 0.0, 0.12 - i * 0.045);
+      g.rotation.y = s * 0.3;
+    }
   }
-  const paws = [-1, 1].map((s) => part(core, new THREE.SphereGeometry(0.045, 6, 4), fur, s * 0.1, -0.13, 0.22));
-  for (const s of [-1, 1]) part(core, new THREE.SphereGeometry(0.05, 6, 4), fur, s * 0.1, -0.13, -0.22);
-  const tail = part(core, new THREE.ConeGeometry(0.075, 0.42, 6), fur, 0, -0.03, -0.5);
-  tail.rotation.x = -Math.PI / 2;
-  const pebble = part(core, new THREE.DodecahedronGeometry(0.045, 0), lam(0x8a8a90), 0, -0.17, 0.2);
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.32, 12), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false }));
+
+  // ---- head: big round face, cream jaw, toothy smile, shiny eyes ----
+  const head = new THREE.Group();
+  head.position.set(0, 0.04, 0.26);
+  core.add(head);
+  part(head, new THREE.SphereGeometry(0.23, 10, 8), grey).scale.set(1.05, 0.9, 0.9);
+  part(head, new THREE.SphereGeometry(0.19, 9, 7), cream, 0, -0.08, 0.07).scale.set(1.05, 0.65, 0.85);
+
+  // smile: short dark segments following the curve of the jaw, rising at the corners, with teeth
+  for (let i = -2; i <= 2; i++) {
+    const x = i * 0.042;
+    const y = -0.05 + i * i * 0.007;
+    const zz = 0.07 + 0.16 * Math.sqrt(Math.max(0, 1 - (x / 0.2) ** 2 - 0.06)) - 0.004;
+    const seg = part(head, new THREE.BoxGeometry(0.046, 0.04, 0.02), mouthMat, x, y, zz, false);
+    seg.rotation.y = Math.asin(Math.min(1, x / 0.2)) * 0.8;
+    seg.rotation.z = i * 0.12;
+    const top = part(head, new THREE.ConeGeometry(0.012, 0.026, 3), toothMat, x, y + 0.01, zz + 0.008, false);
+    top.rotation.x = Math.PI; // upper teeth point down
+    if (i !== 0) part(head, new THREE.ConeGeometry(0.01, 0.02, 3), toothMat, x, y - 0.014, zz + 0.008, false); // lower teeth
+  }
+  for (const s of [-1, 1]) {
+    // big glossy eyes with a white highlight
+    part(head, new THREE.SphereGeometry(0.055, 8, 6), eyeMat, s * 0.14, 0.04, 0.15, false);
+    part(head, new THREE.SphereGeometry(0.015, 5, 4), shine, s * 0.14 + 0.012, 0.065, 0.195, false);
+    // nostrils
+    part(head, new THREE.BoxGeometry(0.02, 0.008, 0.01), greyDk, s * 0.045, 0.0, 0.21, false);
+  }
+
+  // ---- fins ----
+  const dorsal = part(core, new THREE.ConeGeometry(0.13, 0.34, 4), grey, 0, 0.32, -0.04);
+  dorsal.scale.x = 0.25;
+  dorsal.rotation.x = -0.5; // swept back
+  const dorsal2 = part(core, new THREE.ConeGeometry(0.05, 0.12, 4), grey, 0, 0.21, -0.3);
+  dorsal2.scale.x = 0.25;
+  dorsal2.rotation.x = -0.5;
+  for (const s of [-1, 1]) {
+    // pectoral fins sticking out, down and back
+    const pf = part(core, new THREE.ConeGeometry(0.07, 0.24, 4), grey, s * 0.27, -0.07, 0.06);
+    pf.scale.x = 0.3;
+    pf.rotation.set(0, s * 0.5, s * -(Math.PI / 2 + 0.4));
+  }
+
+  // ---- tail: tapering stock and a two-lobed fin, on a pivot so it can wag ----
+  const tail = new THREE.Group();
+  tail.position.set(0, 0.02, -0.28);
+  core.add(tail);
+  part(tail, new THREE.ConeGeometry(0.13, 0.34, 6), grey, 0, 0, -0.14).rotation.x = -Math.PI / 2;
+  const upper = part(tail, new THREE.ConeGeometry(0.07, 0.3, 4), grey, 0, 0.1, -0.32);
+  upper.scale.x = 0.25;
+  upper.rotation.x = -0.6; // up and back
+  const lower = part(tail, new THREE.ConeGeometry(0.06, 0.2, 4), cream, 0, -0.07, -0.3);
+  lower.scale.x = 0.25;
+  lower.rotation.x = Math.PI + 0.6; // down and back
+
+  // ---- four stubby legs with little toes, pivoted at the hip ----
+  const legs = [];
+  for (const [s, lz] of [[-1, 0.15], [1, 0.15], [-1, -0.15], [1, -0.15]]) {
+    const g = new THREE.Group();
+    g.position.set(s * 0.14, -0.15, lz);
+    core.add(g);
+    part(g, new THREE.CylinderGeometry(0.065, 0.055, 0.16, 6), grey, 0, -0.08, 0);
+    part(g, new THREE.BoxGeometry(0.12, 0.05, 0.14), greyDk, 0, -0.17, 0.02); // foot
+    for (const k of [-1, 0, 1]) part(g, new THREE.BoxGeometry(0.025, 0.03, 0.03), greyDk, k * 0.035, -0.18, 0.1); // toes
+    legs.push(g);
+  }
+  const STAND_Y = 0.35; // feet on the ground
+
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.4, 12), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2;
   scene.add(shadow);
   const ripple = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.5, 20).rotateX(-Math.PI / 2), basic(0xdfeaf0, { transparent: true, opacity: 0.4, depthWrite: false }));
   scene.add(ripple);
 
-  const PERIOD = 240; // 2 min on land, 2 min in the water
-  const LAND = 116;
+  const PERIOD = 90; // 30 s on land, then about a minute in the water
+  const LAND = 30;
   const WALK = 4;
   const entryU = shore(0.2) + 0.35;
   const entry = beachAt(entryU, 0.2);
@@ -592,57 +949,57 @@ function buildOtter({ scene, updaters, interactables, towel }) {
     return { u, v };
   };
   const it = {
-    id: 'talk:pebble',
+    id: 'talk:nibbles',
     x: towel.x,
     z: towel.z,
     r: 2.0,
     y: 1.3,
-    label: 'Say hello to Pebble',
+    label: 'Say hello to Nibbles',
     talk: () =>
       inWater
         ? {
-            name: 'Pebble',
-            title: 'Floating in the shallows',
-            lines: ['Pebble is floating on its back in the water, holding its pebble, far out of reach.', 'It’ll paddle back to the sand soon. It always does.'],
+            name: 'Nibbles',
+            title: 'Cruising the shallows',
+            lines: ['Nibbles is circling the shallows with its fin up, trying very hard to look scary.', 'It isn’t working. It waves a fin at you when it passes.'],
           }
-        : { name: 'Pebble', title: 'A small otter who loves the water', lines: pebbleLines() },
+        : { name: 'Nibbles', title: 'A small shark who loves the beach', lines: nibblesLines() },
   };
   interactables.push(it);
   let inWater = false;
 
   updaters.push((dt, t) => {
-    const ph = (t + 30) % PERIOD; // start the visit on the sand
+    const ph = (t + 15) % PERIOD; // start on the sand; into the water about 15 s after loading
     let x;
     let z;
-    let y = 0;
     let heading = 0;
     inWater = false;
     core.rotation.set(0, 0, 0);
     if (ph < LAND) {
-      // sitting up on the towel, looking about, now and then grooming
+      // standing on the towel, looking about, now and then wiggling happily
       x = towel.x;
       z = towel.z;
       heading = faceScreen(-0.4, -1);
-      core.rotation.x = -1.2;
-      core.position.y = 0.47 + Math.sin(t * 2) * 0.01;
-      head.rotation.y = Math.sin(t * 0.5) * 0.7;
-      head.rotation.x = 0.9;
-      const groom = Math.sin(t * 0.37) > 0.7;
-      paws.forEach((p, j) => (p.position.z = 0.22 + (groom ? Math.abs(Math.sin(t * 8 + j)) * 0.12 : 0)));
+      const happy = Math.sin(t * 0.37) > 0.7;
+      core.position.y = STAND_Y + Math.sin(t * 2) * 0.008 + (happy ? Math.abs(Math.sin(t * 8)) * 0.03 : 0);
+      head.rotation.set(Math.sin(t * 0.8) * 0.08, Math.sin(t * 0.5) * 0.5, 0);
+      tail.rotation.y = Math.sin(t * (happy ? 10 : 3)) * (happy ? 0.4 : 0.2);
+      legs.forEach((l) => (l.rotation.x = 0));
     } else if (ph < LAND + WALK || ph > PERIOD - WALK) {
       // waddling between the towel and the water
       const k = ph < LAND + WALK ? (ph - LAND) / WALK : 1 - (ph - (PERIOD - WALK)) / WALK;
       x = towel.x + (entry.x - towel.x) * k;
       z = towel.z + (entry.z - towel.z) * k;
       heading = Math.atan2(entry.x - towel.x, entry.z - towel.z) + (ph > LAND + WALK ? Math.PI : 0);
-      core.position.y = 0.17 + Math.abs(Math.sin(t * 12)) * 0.04;
-      core.rotation.z = Math.sin(t * 12) * 0.15;
+      core.position.y = STAND_Y + Math.abs(Math.sin(t * 10)) * 0.03;
+      core.rotation.z = Math.sin(t * 10) * 0.06;
       head.rotation.set(0, 0, 0);
+      tail.rotation.y = Math.sin(t * 8) * 0.3;
+      legs.forEach((l, j) => (l.rotation.x = Math.sin(t * 10 + (j === 0 || j === 3 ? 0 : Math.PI)) * 0.5)); // diagonal gait
     } else {
-      // floating on its back, drifting round the pool
+      // swimming loops, mostly underwater: fin, back and eyes above the surface
       inWater = true;
       const s = (ph - LAND - WALK) / (PERIOD - LAND - 2 * WALK);
-      const lp = (s * 4) % 1;
+      const lp = (s * 2) % 1; // two laps of the pool
       const a = loop(lp);
       const n = loop(lp + 0.01);
       const q = beachAt(a.u, a.v);
@@ -650,15 +1007,14 @@ function buildOtter({ scene, updaters, interactables, towel }) {
       x = q.x;
       z = q.z;
       heading = Math.atan2(qn.x - q.x, qn.z - q.z);
-      core.rotation.z = Math.PI + Math.sin(t * 1.5) * 0.12;
-      core.position.y = WATER_Y + 0.08 + Math.sin(t * 2) * 0.02;
-      head.rotation.set(-0.3, 0, 0);
-      paws.forEach((p, j) => (p.position.z = 0.24 + Math.sin(t * 3 + j) * 0.02));
-      y = 0;
+      core.position.y = WATER_Y - 0.06 + Math.sin(t * 2) * 0.02;
+      core.rotation.z = Math.sin(t * 1.5) * 0.06; // gentle banking
+      head.rotation.set(0, Math.sin(t * 1.2) * 0.1, 0);
+      tail.rotation.y = Math.sin(t * 6) * 0.45;
+      legs.forEach((l, j) => (l.rotation.x = Math.sin(t * 6 + j * (Math.PI / 2)) * 0.6)); // paddling
     }
-    root.position.set(x, y, z);
+    root.position.set(x, 0, z);
     root.rotation.y = heading;
-    pebble.visible = true;
     shadow.visible = !inWater;
     shadow.position.set(x, 0.04, z);
     ripple.visible = inWater;
@@ -668,15 +1024,15 @@ function buildOtter({ scene, updaters, interactables, towel }) {
     it.x = x;
     it.z = z;
     it.r = inWater ? 3.2 : 2.0;
-    it.label = inWater ? 'Watch Pebble float' : 'Say hello to Pebble';
+    it.label = inWater ? 'Watch Nibbles swim' : 'Say hello to Nibbles';
   });
 }
-const pebbleLines = cycler(
+const nibblesLines = cycler(
   [
-    'Pebble sniffs your boots, decides you’re alright, and offers you a small, very important pebble.',
-    'Otters hold hands while they sleep so they don’t drift apart. Pebble holds its pebble instead.',
-    'It squeaks at the water, then at you, then at the water again. The message is clear: swimming is the best thing in the world.',
-    'Pebble has made it very clear that the towel is its towel.',
+    'Nibbles grins at you with every single tooth. It means it as a compliment.',
+    'Most sharks never stop swimming. Nibbles stops all the time, mostly for naps on the towel.',
+    'It sniffs your boots, wiggles its whole tail, and decides you can stay.',
+    'Nibbles has made it very clear that the towel is its towel.',
   ],
   1,
 );
@@ -773,7 +1129,7 @@ function buildKitchen({ scene, b, addCol, updaters, interactables, rand }) {
     { x: onT(-0.45, 0)[0], z: onT(-0.45, 0)[1], r: 0.45 },
     { x: onT(0.45, 0)[0], z: onT(0.45, 0)[1], r: 0.45 },
   ]);
-  // a sack of potatoes and a basket of apples by Snorlax
+  // a sack of potatoes and a basket of apples by Tank
   const sk = at(11.4, -1.0);
   b.add(new THREE.IcosahedronGeometry(0.3, 0), 0x8a7450, { pos: [sk.x, 0.27, sk.z], scale: [1, 1.1, 1], grad: 0.3 });
   const bs = at(8.4, -4.4);
@@ -797,81 +1153,189 @@ function buildKitchen({ scene, b, addCol, updaters, interactables, rand }) {
     }),
   });
 
-  buildSpider({ scene, updaters, interactables, apex });
+  buildTank({ scene, addCol, updaters, interactables, pos: at(9.4, -5.2) });
 }
 const potLines = cycler(
   [
     'Something is bubbling in the pot. It smells like every one of Akhilesh’s favourite foods at once.',
-    'A note is pinned to the table: “Whoever finishes the stew makes the next one. This means you, Snorlax.”',
+    'A note is pinned to the table: “Whoever finishes the stew makes the next one. This means you, Tank.”',
     'You try a spoonful. It is very good. You feel ready for at least one more dungeon.',
   ],
   1,
 );
 
-// A small spider who has strung a web from the tripod and dangles over the soup.
-function buildSpider({ scene, updaters, interactables, apex }) {
-  const g = new THREE.Group();
-  scene.add(g);
-  const body = lam(0x2a2018);
-  const amber = lam(0xb07a2a);
-  part(g, new THREE.SphereGeometry(0.075, 8, 6), body, 0, 0, -0.06).scale.set(1, 0.9, 1.2);
-  part(g, new THREE.BoxGeometry(0.06, 0.012, 0.08), amber, 0, 0.065, -0.07, false);
-  part(g, new THREE.SphereGeometry(0.048, 7, 5), body, 0, 0, 0.05);
-  for (const s of [-1, 1]) part(g, new THREE.SphereGeometry(0.012, 5, 3), basic(0xffb040), s * 0.02, 0.02, 0.09, false);
-  const legs = [];
-  for (let i = 0; i < 4; i++)
-    for (const s of [-1, 1]) {
-      const pv = new THREE.Group();
-      pv.position.set(s * 0.03, 0, 0.06 - i * 0.035);
-      pv.rotation.y = s * (0.5 + i * 0.35) - (s > 0 ? 0 : Math.PI);
-      g.add(pv);
-      const l = part(pv, new THREE.BoxGeometry(0.13, 0.012, 0.012), body, 0.065, -0.02, 0, false);
-      l.rotation.z = -0.6;
-      legs.push(pv);
-    }
-  // the thread, and a little web between two tripod legs
-  const thread = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, -1, 0)]), new THREE.LineBasicMaterial({ color: 0xd8d8e0, transparent: true, opacity: 0.6 }));
-  thread.position.set(apex[0] + 0.2, apex[1] - 0.05, apex[2] + 0.2);
-  scene.add(thread);
-  const web = [];
-  const wc = new THREE.Vector3(apex[0] - 0.05, apex[1] - 0.3, apex[2] + 0.12);
-  for (let k = 0; k < 8; k++) {
-    const a = (k / 8) * TAU;
-    web.push(wc.clone(), wc.clone().add(new THREE.Vector3(Math.cos(a) * 0.22, Math.sin(a) * 0.22, 0)));
+// small helpers for limbs drawn between two points (a unit cylinder, aimed and stretched each frame)
+const _UP = new THREE.Vector3(0, 1, 0);
+const _dv = new THREE.Vector3();
+function limb(parent, r1, r2, m) {
+  const o = new THREE.Mesh(new THREE.CylinderGeometry(r2, r1, 1, 5).translate(0, 0.5, 0), m);
+  o.castShadow = true;
+  parent.add(o);
+  return o;
+}
+function aim(o, a, b) {
+  _dv.subVectors(b, a);
+  const len = _dv.length();
+  o.position.copy(a);
+  o.quaternion.setFromUnitVectors(_UP, _dv.divideScalar(len));
+  o.scale.set(1, len, 1);
+}
+
+// Tank: a huge low-poly teal-blue creature sitting down,
+// wearing a blue sleep mask with red eye-patches, fast asleep.
+function buildTank({ scene, addCol, updaters, interactables, pos }) {
+  const root = new THREE.Group();
+  root.position.set(pos.x, 0, pos.z);
+  root.rotation.y = faceScreen(-0.2, -1);
+  scene.add(root);
+
+  const teal = lam(0x1f5363);
+  const cream = lam(0xe5d3b3);
+  const padBrown = lam(0x8c6244);
+  const clawMat = lam(0xf2efe9);
+  const maskBlue = lam(0x3b4885);
+  const maskRed = lam(0xa83232);
+  const dark = basic(0x14120c);
+
+  // ---- torso: big, round, low-poly sitting body + cream belly ----
+  const body = new THREE.Group();
+  body.position.y = 1.05;
+  root.add(body);
+
+  const torso = part(body, new THREE.IcosahedronGeometry(1.15, 1), teal);
+  torso.scale.set(1.05, 0.95, 0.95);
+
+  const belly = part(body, new THREE.IcosahedronGeometry(0.95, 1), cream, 0, -0.05, 0.34);
+  belly.scale.set(0.92, 0.88, 0.72);
+
+  // ---- head: tucked into the shoulders with pointed ears & tiny fangs ----
+  const head = new THREE.Group();
+  head.position.set(0, 1.15, 0.12);
+  body.add(head);
+
+  const cranium = part(head, new THREE.IcosahedronGeometry(0.68, 1), teal);
+  cranium.scale.set(1.08, 0.92, 0.95);
+
+  const face = part(head, new THREE.IcosahedronGeometry(0.56, 1), cream, 0, -0.1, 0.24);
+  face.scale.set(1.02, 0.8, 0.78);
+
+  // pointed ears
+  for (const s of [-1, 1]) {
+    const ear = part(head, new THREE.ConeGeometry(0.22, 0.42, 4), teal, s * 0.42, 0.52, -0.02);
+    ear.rotation.z = -s * 0.35;
+    ear.rotation.y = s * 0.4;
   }
-  for (const rr of [0.08, 0.15, 0.21])
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * TAU;
-      const b2 = ((k + 1) / 8) * TAU;
-      web.push(wc.clone().add(new THREE.Vector3(Math.cos(a) * rr, Math.sin(a) * rr, 0)), wc.clone().add(new THREE.Vector3(Math.cos(b2) * rr, Math.sin(b2) * rr, 0)));
+
+  // flat mouth & two tiny upward fangs
+  part(head, new THREE.BoxGeometry(0.32, 0.018, 0.02), dark, 0, -0.22, 0.68, false);
+  for (const s of [-1, 1]) {
+    part(head, new THREE.ConeGeometry(0.025, 0.06, 4), clawMat, s * 0.11, -0.19, 0.67, false);
+  }
+
+  // ---- sleep mask: blue visor, strap around the head, and red eye-patches ----
+  const mask = new THREE.Group();
+  mask.position.set(0, 0.08, 0.18);
+  head.add(mask);
+
+  const visor = part(mask, new THREE.BoxGeometry(0.92, 0.28, 0.24), maskBlue, 0, 0, 0.38);
+  visor.scale.set(1, 1, 0.8);
+  // strap wrapping around the back of the head
+  part(mask, new THREE.CylinderGeometry(0.66, 0.66, 0.09, 12, 1, true), maskBlue, 0, 0.02, -0.18);
+
+  for (const s of [-1, 1]) {
+    const patch = part(mask, new THREE.BoxGeometry(0.22, 0.1, 0.08), maskRed, s * 0.23, 0.01, 0.48);
+    patch.rotation.y = s * 0.15;
+  }
+
+  // ---- arms: resting on the sides of his belly, with small white claws ----
+  for (const s of [-1, 1]) {
+    const arm = new THREE.Group();
+    arm.position.set(s * 0.95, 0.25, 0.25);
+    arm.rotation.set(0.45, s * 0.25, s * 0.55);
+    body.add(arm);
+
+    const limb = part(arm, new THREE.IcosahedronGeometry(0.42, 1), teal);
+    limb.scale.set(0.75, 1.35, 0.8);
+
+    for (const k of [-1, 0, 1]) {
+      const claw = part(arm, new THREE.ConeGeometry(0.035, 0.11, 4), clawMat, k * 0.1, -0.55, 0.15 + Math.abs(k) * -0.02);
+      claw.rotation.x = Math.PI - 0.3;
     }
-  const webLines = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(web), new THREE.LineBasicMaterial({ color: 0xd8d8e0, transparent: true, opacity: 0.35 }));
-  const vd = S(0, -1);
-  webLines.lookAt(webLines.position.clone().add(new THREE.Vector3(vd.x, 0.3, vd.z)));
-  scene.add(webLines);
+  }
+
+  // ---- feet: big round soles facing forward with brown pads & 3 claws each ----
+  for (const s of [-1, 1]) {
+    const foot = new THREE.Group();
+    foot.position.set(s * 0.82, 0.42, 0.85);
+    foot.rotation.set(-0.2, s * 0.35, 0);
+    root.add(foot);
+
+    const sole = part(foot, new THREE.IcosahedronGeometry(0.46, 1), cream);
+    sole.scale.set(1, 1.05, 0.55);
+
+    const pad = part(foot, new THREE.CylinderGeometry(0.22, 0.22, 0.04, 10), padBrown, 0, -0.05, 0.24);
+    pad.rotation.x = Math.PI / 2;
+
+    for (const k of [-1, 0, 1]) {
+      const claw = part(foot, new THREE.ConeGeometry(0.055, 0.16, 4), clawMat, k * 0.16, 0.44, 0.05);
+      claw.rotation.x = 0.2;
+      claw.rotation.z = -k * 0.2;
+    }
+  }
+
+  // ground shadow
+  const shadow = new THREE.Mesh(
+    new THREE.CircleGeometry(1.55, 20),
+    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }),
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.03;
+  root.add(shadow);
+
+  // floating Zs above his head
+  root.updateMatrixWorld(true);
+  const zAnchor = root.localToWorld(new THREE.Vector3(0.35, 2.8, 0.2));
+  const zs = [0, 1, 2].map(() => {
+    const z = textSprite('Z', { h: 0.45 });
+    scene.add(z);
+    return z;
+  });
 
   updaters.push((dt, t) => {
-    const drop = 0.28 + (Math.sin(t * 0.5) * 0.5 + 0.5) * 0.22;
-    g.position.set(thread.position.x, thread.position.y - drop - 0.1, thread.position.z);
-    g.rotation.set(0, t * 0.4, 0);
-    g.scale.setScalar(2);
-    thread.scale.y = drop;
-    legs.forEach((l, i) => (l.rotation.x = Math.sin(t * 6 + i) * 0.25));
+    const br = Math.sin(t * 1.1); // slow, heavy breathing
+    body.scale.set(1 + br * 0.02, 1 + br * 0.025, 1 + br * 0.02);
+    head.rotation.x = 0.05 + br * 0.03;
+    head.rotation.z = Math.sin(t * 0.4) * 0.03;
+
+    zs.forEach((z, i) => {
+      const p = (t * 0.32 + i / 3) % 1;
+      z.position.set(zAnchor.x + p * 0.45, zAnchor.y + p * 1.1, zAnchor.z - p * 0.25);
+      z.material.opacity = Math.sin(p * Math.PI) * 0.9;
+      const s = 0.24 + p * 0.3;
+      z.scale.set(s, s, 1);
+    });
   });
+
+  addCol([{ x: pos.x, z: pos.z, r: 1.35 }]);
   interactables.push({
-    id: 'talk:spider',
-    x: thread.position.x + 0.6,
-    z: thread.position.z + 0.6,
-    r: 1.2,
-    y: 2.0,
-    label: 'Watch the little spider',
-    talk: () => ({
-      name: 'A small spider',
-      title: 'Lives above the soup',
-      lines: ['A little spider has strung a web from the tripod and lowers itself towards the pot, very slowly.', 'It is either guarding the soup or extremely interested in it. Snorlax doesn’t seem to mind either way.'],
-    }),
+    id: 'talk:tank',
+    x: pos.x,
+    z: pos.z,
+    r: 2.7,
+    y: 2.4,
+    label: 'Look at Tank',
+    talk: () => ({ name: 'Tank', title: 'Professionally asleep', lines: tankLines() }),
   });
 }
+
+const tankLines = cycler(
+  [
+    'Tank is completely out. The sleep mask is doing its job, though the red patches look a little intense.',
+    'Every inhale pulls the nearby leaves in an inch. Every exhale pushes them back out.',
+    'You could probably move a boulder easier than you could wake him up.',
+  ],
+  1,
+);
 
 // ---------------- the overgrown arcade (bottom) ----------------
 function neonSprite(text, color) {
@@ -1108,6 +1572,8 @@ function buildArcade({ scene, b, addCol, updaters, interactables, rand }) {
     live.t.needsUpdate = true;
   });
 
+  buildGuardian({ scene, addCol, updaters, interactables });
+
   const cab = at(A.sx + 1.35, back - 1.45);
   interactables.push({
     id: 'talk:cabinet',
@@ -1129,10 +1595,219 @@ function buildArcade({ scene, b, addCol, updaters, interactables, rand }) {
     talk: () => ({ name: 'The claw machine', title: 'Rigged since the old kingdom', lines: clawLines() }),
   });
 }
+// The Guardian: an angular red-and-blue mechanical spider with a segmented abdomen,
+// glowing red optics, and eight articulated legs, patrolling the arcade floor.
+function buildGuardian({ scene, addCol, updaters, interactables }) {
+  const A = ARCADE;
+  const P0 = at(A.sx - 2.25, A.sy + 0.1);
+  const P1 = at(A.sx - 1.15, A.sy + 0.1);
+  const LOOK = at(A.sx - 0.8, A.sy - A.hy - 2); // out over the ruins, towards whoever is watching
+  const SCALE = 1.2;
+
+  const red = lam(0xd62839);
+  const blue = lam(0x23438e);
+  const gunmetal = lam(0x4a4d52);
+  const darkMetal = lam(0x282a2e);
+  const RED_EYE = new THREE.Color(0xff2a2a);
+  const AMBER = new THREE.Color(0xffa030);
+
+  const bot = new THREE.Group();
+  bot.scale.setScalar(SCALE);
+  scene.add(bot);
+  const BODY_Y = 0.62;
+  const body = new THREE.Group();
+  body.position.y = BODY_Y;
+  bot.add(body);
+
+  // abdomen: segmented red drum with dark metal bands and small dorsal spikes
+  const abd = part(body, new THREE.CylinderGeometry(0.32, 0.38, 0.48, 8), red, 0, 0.08, -0.42);
+  abd.rotation.x = Math.PI / 2 - 0.25;
+  part(body, new THREE.TorusGeometry(0.36, 0.03, 4, 8), darkMetal, 0, 0.12, -0.3).rotation.x = -0.25;
+  part(body, new THREE.TorusGeometry(0.32, 0.028, 4, 8), darkMetal, 0, 0.02, -0.56).rotation.x = -0.25;
+  for (const s of [-1, 1]) {
+    part(body, new THREE.ConeGeometry(0.032, 0.12, 4), gunmetal, s * 0.13, 0.36, -0.34).rotation.x = -0.3;
+    part(body, new THREE.ConeGeometry(0.028, 0.1, 4), gunmetal, s * 0.11, 0.32, -0.48).rotation.x = -0.35;
+  }
+
+  // head / thorax: angular blue armor with a gunmetal top plate
+  part(body, new THREE.CylinderGeometry(0.24, 0.28, 0.34, 6), blue, 0, 0.02, 0.12).rotation.x = Math.PI / 2;
+  part(body, new THREE.BoxGeometry(0.2, 0.06, 0.36), gunmetal, 0, 0.18, 0.12);
+
+  // central glowing red eye + two smaller side eyes on each cheek
+  const eyeMat = basic(0xff2a2a);
+  part(body, new THREE.CylinderGeometry(0.075, 0.075, 0.05, 10), gunmetal, 0, 0.02, 0.34).rotation.x = Math.PI / 2;
+  part(body, new THREE.CircleGeometry(0.055, 10), eyeMat, 0, 0.02, 0.37, false);
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < 2; k++) {
+      part(body, new THREE.CylinderGeometry(0.032, 0.032, 0.04, 8), gunmetal, s * (0.14 + k * 0.07), 0.04 + k * 0.02, 0.31 - k * 0.05).rotation.x = Math.PI / 2;
+      part(body, new THREE.SphereGeometry(0.022, 6, 4), eyeMat, s * (0.14 + k * 0.07), 0.04 + k * 0.02, 0.33 - k * 0.05, false);
+    }
+  }
+
+  // sharp gunmetal mandibles with red collars
+  const mand = [-1, 1].map((s) => {
+    const pv = new THREE.Group();
+    pv.position.set(s * 0.1, -0.09, 0.32);
+    body.add(pv);
+    part(pv, new THREE.CylinderGeometry(0.028, 0.028, 0.05, 6), red, 0, -0.02, 0.03).rotation.x = Math.PI / 2 + 0.5;
+    part(pv, new THREE.ConeGeometry(0.026, 0.22, 4), gunmetal, 0, -0.07, 0.1).rotation.x = Math.PI / 2 + 0.6;
+    return pv;
+  });
+
+  const eyeLight = new THREE.PointLight(0xff2a2a, 2.2, 4, 2);
+  eyeLight.position.set(0, 0.03, 0.52);
+  body.add(eyeLight);
+
+  // scanning beam
+  const beam = new THREE.Group();
+  beam.position.set(0, 0.02, 0.38);
+  body.add(beam);
+  const beamMesh = new THREE.Mesh(
+    new THREE.ConeGeometry(0.3, 1.6, 10, 1, true).translate(0, -0.8, 0),
+    new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+  );
+  beam.add(beamMesh);
+
+  // eight angular legs: gunmetal hip, red femur, gear-disc knee, tapering blue tibia
+  const BASE = [
+    [0.86, 0.74],
+    [1.02, 0.28],
+    [1.02, -0.22],
+    [0.86, -0.68],
+  ];
+  const legs = [];
+  for (let i = 0; i < 4; i++)
+    for (const s of [-1, 1]) {
+      part(body, new THREE.SphereGeometry(0.055, 6, 4), gunmetal, s * 0.22, -0.02, 0.24 - i * 0.13);
+      legs.push({
+        i,
+        s,
+        group: (i + (s > 0 ? 1 : 0)) % 2,
+        femur: limb(bot, 0.05, 0.042, red),
+        tibia: limb(bot, 0.042, 0.012, blue),
+        knee: part(bot, new THREE.CylinderGeometry(0.065, 0.065, 0.06, 10), darkMetal),
+      });
+    }
+
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.85, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false }));
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.03;
+  bot.add(shadow);
+
+  const col = { x: P0.x, z: P0.z, r: 0.7 };
+  addCol([col]);
+  const it = {
+    id: 'talk:guardian',
+    x: P0.x,
+    z: P0.z,
+    r: 2.4,
+    y: 1.9,
+    label: 'Face the old guardian',
+    talk: () => ({ name: 'The Guardian', title: 'Mechanical arachnid', lines: guardianLines() }),
+  };
+  interactables.push(it);
+
+  const hip = new THREE.Vector3();
+  const knee = new THREE.Vector3();
+  const foot = new THREE.Vector3();
+  const headingTo = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
+  const lerpAng = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
+  let heading = headingTo(P0, LOOK);
+
+  // 20 second loop: walk the beat, stop and stand watch (rearing up), walk back, watch again
+  const WALK = 5;
+  const WATCH = 5;
+  updaters.push((dt, t) => {
+    const c = t % (2 * (WALK + WATCH));
+    let x;
+    let z;
+    let want;
+    let walking = false;
+    let watch = -1; // 0..1 through a watch, -1 while walking
+    if (c < WALK) {
+      const k = sstep(c / WALK, 0, 1);
+      x = P0.x + (P1.x - P0.x) * k;
+      z = P0.z + (P1.z - P0.z) * k;
+      want = headingTo(P0, P1);
+      walking = true;
+    } else if (c < WALK + WATCH) {
+      x = P1.x;
+      z = P1.z;
+      want = headingTo(P1, LOOK);
+      watch = (c - WALK) / WATCH;
+    } else if (c < 2 * WALK + WATCH) {
+      const k = sstep((c - WALK - WATCH) / WALK, 0, 1);
+      x = P1.x + (P0.x - P1.x) * k;
+      z = P1.z + (P0.z - P1.z) * k;
+      want = headingTo(P1, P0);
+      walking = true;
+    } else {
+      x = P0.x;
+      z = P0.z;
+      want = headingTo(P0, LOOK);
+      watch = (c - 2 * WALK - WATCH) / WATCH;
+    }
+    heading = lerpAng(heading, want, Math.min(1, dt * 3));
+    bot.position.set(x, 0, z);
+    bot.rotation.y = heading;
+    const step = walking ? 1 : 0;
+    // rear up in the middle of each watch
+    const threat = watch >= 0 ? Math.max(0, Math.sin(((watch - 0.3) / 0.4) * Math.PI)) * (watch > 0.3 && watch < 0.7 ? 1 : 0) : 0;
+
+    body.position.y = BODY_Y + Math.sin(t * 2.2) * 0.01 + (walking ? Math.abs(Math.sin(t * 7)) * 0.025 : 0) + threat * 0.14;
+    body.rotation.x = -threat * 0.35;
+    body.rotation.z = walking ? Math.sin(t * 7) * 0.03 : 0;
+    mand.forEach((m, j) => (m.rotation.y = (j ? 1 : -1) * (0.1 + threat * 0.45 + (threat > 0 ? Math.max(0, Math.sin(t * 14)) * 0.2 : 0))));
+    // the beam sweeps while walking, scans slowly side to side while watching
+    beam.rotation.y = walking ? Math.sin(t * 1.6) * 0.6 : Math.sin(t * 0.9) * 0.9 * (1 - threat);
+    beamMesh.rotation.x = -Math.PI / 2 + 0.4 - threat * 0.3;
+    // eyes flare from red to amber when it rears
+    eyeMat.color.copy(RED_EYE).lerp(AMBER, threat);
+    eyeLight.color.copy(eyeMat.color);
+    beamMesh.material.color.copy(eyeMat.color);
+    beamMesh.material.opacity = 0.08 + 0.05 * Math.sin(t * 5) ** 2 + threat * 0.12;
+    eyeLight.intensity = 2 + 0.5 * Math.sin(t * 2.5) + threat * 3;
+
+    legs.forEach((L) => {
+      const { i, s } = L;
+      const ph = t * 7 + L.group * Math.PI;
+      hip.set(s * 0.22, body.position.y - 0.02, 0.24 - i * 0.13);
+      foot.set(s * BASE[i][0], 0.02, BASE[i][1] + Math.sin(ph) * 0.14 * step);
+      foot.y += Math.max(0, Math.cos(ph)) * 0.12 * step;
+      if (i === 0 && threat > 0) {
+        foot.y += threat * 1.0;
+        foot.z += threat * 0.25;
+        foot.x -= s * threat * 0.3;
+      }
+      knee.lerpVectors(hip, foot, 0.45);
+      knee.y += 0.36 + (i === 0 ? threat * 0.25 : 0);
+      knee.x += s * 0.14;
+      aim(L.femur, hip, knee);
+      aim(L.tibia, knee, foot);
+      L.knee.position.copy(knee);
+      L.knee.quaternion.copy(L.femur.quaternion);
+    });
+
+    col.x = x;
+    col.z = z;
+    it.x = x;
+    it.z = z;
+  });
+}
+const guardianLines = cycler(
+  [
+    'Its servos hum quietly as it patrols the arcade floor, red optics sweeping the dark.',
+    'It stops, scans you from head to boot, and its five red eyes flare amber. Then it decides you are not a threat. Today.',
+    'Long, jointed legs click against the stone as it walks its beat between the broken machines.',
+    'Nobody told it the people it served are long gone. It keeps watch anyway, every day.',
+  ],
+  1,
+);
+
 const cabinetLines = cycler(
   [
     'The screen flickers awake. HIGH SCORES: 1. AKH 999,990. 2. AKH 998,410. 3. ZZZ 000,012.',
-    'Next to the third score, somebody has scratched: “Snorlax fell asleep on the start button.”',
+    'Next to the third score, somebody has scratched: “Tank fell asleep on the start button.”',
     'Carved into the side of the cabinet, in small careful letters: “one more run”.',
     'You press START. CONTINUE? 9... 8... 7... You feel this cabinet has seen many late nights.',
     'GAME OVER flashes across the screen, and then, very small: THANKS FOR PLAYING. It sounds sincere.',

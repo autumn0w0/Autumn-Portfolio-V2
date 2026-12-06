@@ -298,53 +298,7 @@ export function buildCamp(scene, { quality = 'high' } = {}) {
   // Akhilesh and his cats at the fire, and life in the clearings between the roads
   buildCampLife({ scene, b, addCol, updaters, interactables, rand });
 
-  // Snorlax (the user's own companion.png), asleep by the cookpot in the camp kitchen
-  const snor = at(9.4, -5.2);
-  const loader = new THREE.TextureLoader();
-  loader.load(
-    'companion.png',
-    (tex) => {
-      tex.colorSpace = THREE.SRGBColorSpace;
-      const img = tex.image;
-      const aspect = img.width / img.height;
-      const h = 2.3;
-      const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: 0xb3a691, transparent: true, alphaTest: 0.05 }));
-      spr.center.set(0.5, 0.04);
-      spr.position.set(snor.x, 0, snor.z);
-      spr.scale.set(h * aspect, h, 1);
-      scene.add(spr);
-      const shadow = new THREE.Mesh(
-        new THREE.CircleGeometry(1, 20),
-        new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.38, depthWrite: false }),
-      );
-      shadow.rotation.x = -Math.PI / 2;
-      shadow.position.set(snor.x, 0.03, snor.z);
-      shadow.scale.set(h * aspect * 0.5, h * 0.32, 1);
-      scene.add(shadow);
-      const zs = [0, 1, 2].map(() => {
-        const z = textSprite('Z', { h: 0.45 });
-        scene.add(z);
-        return z;
-      });
-      updaters.push((dt, t) => {
-        const br = Math.sin(t * 1.4);
-        spr.scale.set(h * aspect * (1 + br * 0.012), h * (1 + br * 0.025), 1);
-        zs.forEach((z, i) => {
-          const p = (t * 0.35 + i / 3) % 1;
-          z.position.set(snor.x + 0.4 + p * 0.6, h * 0.85 + p * 1.2, snor.z - 0.4 - p * 0.3);
-          z.material.opacity = Math.sin(p * Math.PI) * 0.9;
-          const s = 0.25 + p * 0.3;
-          z.scale.set(s, s, 1);
-        });
-      });
-      addCol([{ x: snor.x, z: snor.z, r: 1.0 }]);
-      interactables.push({ id: 'snorlax', x: snor.x, z: snor.z, r: 2.2, y: h + 0.4, label: 'Look at the sleeping companion' });
-    },
-    undefined,
-    () => {
-      /* no companion.png: the camp simply has no sleeper */
-    },
-  );
+  // (Bramble the bear now sleeps by the cookpot: see buildBear in campLife.js)
 
   // ---------------- forest and scatter ----------------
   const fb = new Batch(23);
