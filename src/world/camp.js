@@ -8,10 +8,11 @@ import { Fire, Ash, Mist, veil, textSprite } from './effects.js';
 import { buildAdventurer, makeDagger } from './player.js';
 import { locations } from '../content.js';
 import { state } from '../game/state.js';
+import { buildCampLife, life, zoneFlat, zoneHeight, zoneColor, inZone, waterDepth } from './campLife.js';
 
-export const CAMP_R = 12.2; // free-walk radius
+export const CAMP_R = 15; // free-walk radius
 const PATH_W = 1.25; // half-width of walkable road
-const ROAD_END = 13.8; // roads are walkable up to here, then the mist veil
+const ROAD_END = 16.8; // roads are walkable up to here, then the mist veil
 
 // Roads in screen space (sx, sy): from the camp towards each location.
 const roads = locations
@@ -70,7 +71,7 @@ export function buildCamp(scene, { quality = 'high' } = {}) {
 
   // ---------------- terrain ----------------
   const size = 84;
-  const seg = 84;
+  const seg = 112;
   const plane = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2).toNonIndexed();
   const pos = plane.attributes.position;
   const heightAt = (x, z) => {
@@ -78,12 +79,13 @@ export function buildCamp(scene, { quality = 'high' } = {}) {
     const { sx, sy } = toS(x, z);
     const rd = roadDist(sx, sy);
     let h = (fbm(x * 0.15 + 9, z * 0.15 + 3, 3) - 0.5) * 0.35;
-    const hill = THREE.MathUtils.smoothstep(r, 14.5, 26) * (1.2 + fbm(x * 0.08, z * 0.08, 3) * 4.5);
+    const hill = THREE.MathUtils.smoothstep(r, 17.5, 29) * (1.2 + fbm(x * 0.08, z * 0.08, 3) * 4.5);
     const roadFlat = THREE.MathUtils.smoothstep(rd, 1.8, 4.5);
     h += hill * roadFlat;
     if (r < 2.2) h *= r / 2.2;
     h *= THREE.MathUtils.smoothstep(yardE(x, z), 1.05, 1.9); // the yard is flat
-    return h;
+    h *= 1 - zoneFlat(x, z); // so are the clearings between the roads
+    return h + zoneHeight(x, z);
   };
   for (let i = 0; i < pos.count; i++) pos.setY(i, heightAt(pos.getX(i), pos.getZ(i)));
   const cols = new Float32Array(pos.count * 3);
@@ -101,7 +103,7 @@ export function buildCamp(scene, { quality = 'high' } = {}) {
     const n = fbm(cx * 0.12, cz * 0.12, 4);
     const n2 = fbm(cx * 0.5 + 40, cz * 0.5, 2);
     tmp.copy(cGrass[Math.min(3, Math.floor(n * 4.2))]);
-    tmp.lerp(cGrass[3], THREE.MathUtils.smoothstep(r, 14, 24) * 0.6);
+    tmp.lerp(cGrass[3], THREE.MathUtils.smoothstep(r, 17, 27) * 0.6);
     const rd = roadDist(sx, sy);
     const dirt = Math.max(1 - THREE.MathUtils.smoothstep(rd, PATH_W - 0.2, PATH_W + 0.9 + n2 * 0.8), 1 - THREE.MathUtils.smoothstep(r, 3.6, 5.6 + n2));
     tmp.lerp(n2 > 0.55 ? cDirt2 : cDirt, dirt);
@@ -110,6 +112,8 @@ export function buildCamp(scene, { quality = 'high' } = {}) {
     if (r < 1.7) tmp.lerp(cAsh, 0.85);
     // trampled earth in the training yard
     tmp.lerp(n2 > 0.5 ? cDirt2 : cDirt, 1 - THREE.MathUtils.smoothstep(yardE(cx, cz), 0.75, 1.15 + n2 * 0.3));
+    // sand, water, kitchen earth and arcade floor in the clearings
+    zoneColor(cx, cz, tmp, n2);
     const k = 0.92 + rand() * 0.16;
     for (let j = 0; j < 3; j++) {
       cols[(i + j) * 3] = tmp.r * k;
@@ -219,17 +223,7 @@ export function buildCamp(scene, { quality = 'high' } = {}) {
     void yc;
   }
 
-  // Resting area (south-west)
-  const tp = at(-7.1, -2.3);
-  addCol(P.tent(b, tp.x, tp.z, faceScreen(0.9, 0.6)));
-  const br = at(-4.4, -2.0);
-  P.bedroll(b, br.x, br.z, faceScreen(1, 0.3));
-  const cr = at(-8.2, -4.7);
-  addCol(P.crate(b, cr.x, cr.z, 1, 0.4));
-  const cr2 = at(-9.3, -2.0);
-  addCol(P.crate(b, cr2.x, cr2.z, 0.7, 1.1));
-  const ba = at(-5.6, -3.9);
-  addCol(P.barrel(b, ba.x, ba.z));
+  // (The tent and bedrolls moved to the camp kitchen, lower right: see campLife.js.)
 
   // Noticeboard beside the north road
   const nb = at(-3.7, 4.3);
@@ -241,33 +235,23 @@ export function buildCamp(scene, { quality = 'high' } = {}) {
     const p = at(sx, sy);
     addCol(P.pillar(b, p.x, p.z, h, broken, rand));
   };
-  // ruins sit in the wedges between the five roads
-  ruin(-6.6, 5.4, 3.6, false);
-  ruin(-4.8, 8.4, 1.6, true);
-  ruin(5.3, 7.3, 3.4, false);
-  ruin(3.2, 9.6, 1.8, true);
-  ruin(8.8, -3.0, 3.8, false);
-  ruin(10.4, -3.8, 1.6, true);
-  ruin(-1.6, -8.8, 2.2, true);
-  ruin(-0.3, -10.9, 1.4, true);
-  const w1 = at(-8.2, 7.0);
-  addCol(P.wall(b, w1.x, w1.z, 4.4, 2.2, Math.PI / 4 + 0.35, rand));
-  const w2 = at(3.4, -10.4);
-  addCol(P.wall(b, w2.x, w2.z, 3.6, 1.8, -Math.PI / 4 + 0.2, rand));
+  // the clearings between the roads are lived in now; the old ruins stand at the edge of the wood
+  ruin(-2.4, 13.9, 2.6, true);
+  ruin(13.2, 1.2, 3.2, false);
+  ruin(-13.0, 1.0, 1.6, true);
+  const w1 = at(-12.0, 7.4);
+  addCol(P.wall(b, w1.x, w1.z, 3.6, 2.0, Math.PI / 4 + 0.9, rand));
   [
-    [-5.6, 6.6],
-    [-7.2, 4.3],
-    [7.4, -4.4],
-    [5.4, -6.8],
-    [7.6, 5.6],
-    [4.6, 7.4],
+    [-1.6, 12.4],
+    [12.6, 1.4],
+    [-12.6, 2.2],
   ].forEach(([sx, sy]) => {
     const p = at(sx, sy);
     P.slab(b, p.x, p.z, 1, rand);
   });
 
-  // Hidden note, tucked behind the north-west wall
-  const note = at(-9.6, 6.4);
+  // Hidden note, tucked by the old wall out west, past the volleyball court
+  const note = at(-12.4, 8.4);
   const noteMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.3), new THREE.MeshLambertMaterial({ color: PAL.parchment, side: THREE.DoubleSide }));
   noteMesh.rotation.set(-Math.PI / 2, 0, 0.6);
   noteMesh.position.set(note.x, 0.03, note.z);
@@ -293,7 +277,7 @@ export function buildCamp(scene, { quality = 'high' } = {}) {
     const ux = ex / len;
     const uy = ey / len;
     // signpost at the edge of the camp, just beside the road
-    const sp = at(ux * 11.2 + uy * 1.7, uy * 11.2 - ux * 1.7);
+    const sp = at(ux * 14.0 + uy * 1.7, uy * 14.0 - ux * 1.7);
     const signAngle = faceScreen(ux, uy) - Math.PI / 2;
     addCol(P.signpost(b, sp.x, sp.z, signAngle));
     interactables.push({ id: `sign:${l.id}`, x: sp.x, z: sp.z, r: 2.0, y: 2.5, label: `Read the signpost`, loc: l.id });
@@ -311,10 +295,11 @@ export function buildCamp(scene, { quality = 'high' } = {}) {
   }
 
   // ---------------- characters ----------------
-  // (Akhilesh no longer sits by the fire: he waits at the Eternal Gate, as Autumn.)
+  // Akhilesh and his cats at the fire, and life in the clearings between the roads
+  buildCampLife({ scene, b, addCol, updaters, interactables, rand });
 
-  // Snorlax (the user's own companion.png), asleep beside the fire
-  const snor = at(-3.3, -1.0);
+  // Snorlax (the user's own companion.png), asleep by the cookpot in the camp kitchen
+  const snor = at(9.4, -5.2);
   const loader = new THREE.TextureLoader();
   loader.load(
     'companion.png',
@@ -371,7 +356,7 @@ export function buildCamp(scene, { quality = 'high' } = {}) {
   let placed = 0;
   for (let tries = 0; placed < 210 && tries < 4000; tries++) {
     const a = fr() * Math.PI * 2;
-    const r = 12.6 + Math.pow(fr(), 0.8) * 18;
+    const r = 15.4 + Math.pow(fr(), 0.8) * 16;
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
     if (onRoad(x, z, 2.6 + (r > 16 ? 0.8 : 0))) continue;
@@ -380,8 +365,8 @@ export function buildCamp(scene, { quality = 'high' } = {}) {
     const y = heightAt(x, z) - 0.15;
     // trees between the camp and the camera stay low so they never hide the player
     const front = toS(x, z).sy;
-    if (front < -9 && fr() < 0.45) continue;
-    const s = (0.85 + fr() * 0.7) * (front < -9 ? 0.5 : front < -5 ? 0.75 : 1);
+    if (front < -11 && fr() < 0.45) continue;
+    const s = (0.85 + fr() * 0.7) * (front < -11 ? 0.5 : front < -7 ? 0.75 : 1);
     const kind = fr();
     const make = kind < 0.62 ? P.pine : kind < 0.8 ? P.oak : P.deadTree;
     fb.yOff = y;
@@ -391,25 +376,25 @@ export function buildCamp(scene, { quality = 'high' } = {}) {
     placed++;
   }
   // camp-edge clutter
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < 120; i++) {
     const a = fr() * Math.PI * 2;
-    const r = 4 + fr() * 9;
+    const r = 4 + fr() * 11.5;
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
-    if (onRoad(x, z, 1.8) || yardE(x, z) < 1.15) continue;
+    if (onRoad(x, z, 1.8) || yardE(x, z) < 1.15 || inZone(x, z, 0.15)) continue;
     if (!free(x, z, 0.7)) continue;
     const k = fr();
     if (k < 0.35) P.grassTuft(fb, x, z, 1, fr);
     else if (k < 0.6) addCol(P.rock(fb, x, z, 0.5 + fr() * 0.7, fr));
-    else if (r > 8.5) P.bush(fb, x, z, 0.8 + fr() * 0.6, fr);
+    else if (r > 10.5) P.bush(fb, x, z, 0.8 + fr() * 0.6, fr);
     else P.grassTuft(fb, x, z, 0.8, fr);
   }
-  for (let i = 0; i < 120; i++) {
+  for (let i = 0; i < 160; i++) {
     const a = fr() * Math.PI * 2;
-    const r = 2.5 + fr() * 11;
+    const r = 2.5 + fr() * 13;
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
-    if (onRoad(x, z, 1.2) || yardE(x, z) < 0.9 || !free(x, z, 0.4)) continue;
+    if (onRoad(x, z, 1.2) || yardE(x, z) < 0.9 || inZone(x, z, 0) || !free(x, z, 0.4)) continue;
     P.grassTuft(fb, x, z, 0.7 + fr() * 0.5, fr);
   }
 
@@ -426,7 +411,7 @@ export function buildCamp(scene, { quality = 'high' } = {}) {
   const mistSpots = [];
   for (let i = 0; i < 14; i++) {
     const a = (i / 14) * Math.PI * 2 + 0.2;
-    const r = i % 2 ? 9 : 15;
+    const r = i % 2 ? 11 : 18;
     mistSpots.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, s: 11 + (i % 3) * 3, o: i % 2 ? 0.12 : 0.22 });
   }
   const mist = new Mist(scene, mistSpots);
@@ -440,6 +425,7 @@ export function buildCamp(scene, { quality = 'high' } = {}) {
       const { sx, sy } = toS(x, z);
       if (!(roadDist(sx, sy) < PATH_W && r < ROAD_END)) return false;
     }
+    if (waterDepth(x, z) > 0.18) return false; // no wading into the pool
     for (const c of colliders) {
       const dx = c.x - x;
       const dz = c.z - z;
@@ -458,9 +444,9 @@ export function buildCamp(scene, { quality = 'high' } = {}) {
     const len = Math.hypot(ex, ey);
     const ux = ex / len;
     const uy = ey / len;
-    const e = at(ux * 13.1, uy * 13.1);
+    const e = at(ux * 16.1, uy * 16.1);
     exits.push({ to: l.id, x: e.x, z: e.z, r: 1.3 });
-    const a = at(ux * 10.6, uy * 10.6);
+    const a = at(ux * 13.4, uy * 13.4);
     arrivals[l.id] = { x: a.x, z: a.z, heading: faceScreen(-ux, -uy) };
   }
 
@@ -479,9 +465,10 @@ export function buildCamp(scene, { quality = 'high' } = {}) {
     ambient: ash,
     clamp(t) {
       const r = Math.hypot(t.x, t.z);
-      if (r > 8.5) t.multiplyScalar(8.5 / r);
+      if (r > 10.5) t.multiplyScalar(10.5 / r);
     },
     tick(dt, t, player, target, motion) {
+      life.player = player;
       moon.position.set(target.x - 14, 26, target.z + 6);
       moon.target.position.copy(target);
       if (motion) ash.update(dt, player.x, player.z);

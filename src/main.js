@@ -423,14 +423,22 @@ const handlers = {
     ui.openDialogue({
       name: 'Akhilesh',
       title: 'The engineer by the fire',
-      lines: [
-        'Ah. Another wanderer finds the fire.',
-        'I build intelligent systems here. Models, the pipelines that feed them, and the odd agent that answers back.',
-        'This kingdom holds what I’ve made. Five roads leave this fire, and each one leads to a part of it.',
-      ],
+      lines: trialCleared('gate')
+        ? [
+            'You beat me at my own gate. Sit down, the fire’s warm.',
+            'The cats have forgiven you. Mostly. The orange one is still thinking about it.',
+          ]
+        : [
+            'Ah. Another wanderer finds the fire.',
+            'I build intelligent systems here. Models, the pipelines that feed them, and the odd agent that answers back.',
+            'This kingdom holds what I’ve made. Five roads leave this fire, and each one leads to a part of it.',
+            'Clear the other four and I won’t be sitting here when you get back. Someone has to guard the last road.',
+          ],
       options: [{ label: 'Tell me about yourself', act: 'about' }],
     });
   },
+  // the folk of the camp: each interactable carries its own lines
+  talk: (it) => ui.openDialogue({ options: [], ...it.talk() }),
   noticeboard: () => ui.openPanel({ id: 'notice', kicker: 'Noticeboard', title: 'Posted at the camp', html: H.noticeboardHTML() }),
   snorlax: () => ui.openPanel({ id: 'snorlax', kicker: 'A sleeping companion', title: 'Snorlax', html: H.snorlaxHTML() }),
   note(it) {
