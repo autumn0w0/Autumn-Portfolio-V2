@@ -311,7 +311,6 @@ onChange((ev) => {
 
 // ---------------- interactions ----------------
 let near = null;
-const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
 
 function bonfirePanel(tab = 'about') {
   ui.openPanel({
@@ -340,7 +339,7 @@ function openProject(key) {
   const i = projects.findIndex((p) => p.key === key);
   const p = projects[i];
   if (!p) return;
-  ui.openPanel({ id: 'project', kicker: `Chamber ${ROMAN[i]} · ${p.chamber}`, title: p.title, cls: 'wide', html: H.projectHTML(p) });
+  ui.openPanel({ id: 'project', kicker: p.chamber, title: p.title, cls: 'wide', html: H.projectHTML(p) });
   state.seenProjects[key] = true;
   save();
   if (projects.every((x) => state.seenProjects[x.key])) complete('learn:projects');
@@ -724,7 +723,7 @@ function tick(now) {
     if (room && room !== lastRoom) {
       lastRoom = room;
       const i = projects.findIndex((p) => p.key === room);
-      if (i >= 0) ui.banner(`${ROMAN[i]} · ${projects[i].title}`, projects[i].chamber);
+      if (i >= 0) ui.banner(projects[i].title, projects[i].chamber);
     }
   }
 

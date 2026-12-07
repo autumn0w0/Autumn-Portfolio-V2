@@ -456,6 +456,57 @@ export const experience = [
 //   image: a screenshot in public/, e.g. 'projects/rala.png'
 export const projects = [
   {
+    key: 'botsmith',
+    title: 'BotSmith',
+    kind: 'Final year project · low-code LLM platform',
+    chamber: 'The Golem Foundry',
+    description:
+      'A low-code platform for building LLM chatbots, RAG assistants and multi-agent workflows on a drag-and-drop canvas, then serving them through a REST API or an embeddable chat widget.',
+    problem:
+      'Building a chatbot or AI agent usually means wiring LLMs, prompts, memory, vector stores and tools together by hand in code, which makes it slow to try ideas and hard for non-developers to take part.',
+    solution:
+      'BotSmith turns each of those pieces into a node on a visual canvas. You connect nodes, test the flow in the built-in chat, and deploy it with one click. It is my undergraduate final year project, built on top of the open-source Flowise project (Apache 2.0) and extended and rebranded into a complete platform.',
+    tech: ['React', 'Vite', 'Material UI', 'React Flow', 'Node.js', 'Express', 'TypeORM', 'LangChain.js', 'LangGraph', 'LlamaIndex', 'TypeScript', 'Turborepo', 'Docker'],
+    features: [
+      'Visual flow builder: drag nodes onto a canvas, wire them together and run the flow right away',
+      '200+ nodes for chat models, embeddings, document loaders, vector stores, memory, retrievers and tools',
+      'RAG over uploaded documents, with source citations',
+      'Multi-agent and sequential-agent flows with conditions, loops, shared state and human-in-the-loop approval',
+      '50+ ready-made templates, such as customer support and text-to-SQL',
+      'Every flow gets a prediction API, streaming, API keys, rate limiting and an embeddable chat widget',
+      'Optional tracing with LangSmith, Langfuse, LangWatch or Lunary',
+    ],
+    challenges: '',
+    results: '',
+    image: '',
+    links: [{ label: 'View on GitHub', url: 'https://github.com/autumn0w0/Bot-smith' }],
+  },
+  {
+    key: 'warden',
+    title: 'Warden AI',
+    kind: 'AI risk & governance auditing',
+    chamber: "The Warden's Watch",
+    description:
+      'Checks an AI system before it ships. Point it at a dataset, a trained model, an LLM endpoint and governance documents, and it returns one risk score from 0 to 100 plus an audit-ready PDF or JSON report.',
+    problem:
+      'Teams shipping ML classifiers and LLM apps check each risk with a different tool: a script for data quality, another for bias, a manual pass for prompt injection and a spreadsheet for regulations such as the EU AI Act or NIST AI RMF.',
+    solution:
+      'Warden AI puts every check into one workflow, like a security scanner for machine-learning systems. Five modules run in order: intake, data and model risk, security and explainability, governance, and scoring. Every finding uses the same format and rolls up into one weighted score. A check that was not run is marked as not assessed, so it never looks like a clean result.',
+    tech: ['Next.js', 'TypeScript', 'Tailwind CSS', 'Prisma', 'PostgreSQL', 'Zod', 'Recharts', 'PDFKit', 'Upstash Redis', 'Python', 'FastAPI', 'pandas', 'scikit-learn', 'SHAP'],
+    features: [
+      'A 4-step intake wizard with a suggested EU AI Act risk tier',
+      'Data-quality checks, class imbalance and fairness metrics (Four-Fifths Rule, demographic parity, equalized odds)',
+      'Opt-in, rate-bounded security probes based on the OWASP LLM Top 10 and MITRE ATLAS',
+      'Global and per-row SHAP explanations',
+      'Control catalogues for the EU AI Act, NIST AI RMF, ISO/IEC 42001, OWASP and MITRE ATLAS, with remediation tracking',
+      'A weighted 0–100 risk score, prioritised fixes, comparison with past audits, and PDF or JSON export',
+    ],
+    challenges: '',
+    results: '',
+    image: '',
+    links: [{ label: 'View on GitHub', url: 'https://github.com/autumn0w0/Warden-AI' }],
+  },
+  {
     key: 'rala',
     title: 'Rala.ai',
     kind: 'AI esports coach',
@@ -502,6 +553,53 @@ export const projects = [
     results: '',
     image: '',
     links: [{ label: 'View on GitHub', url: 'https://github.com/autumn0w0/Pneumonia-Classification-on-TPU' }],
+  },
+  {
+    key: 'deepfake',
+    title: 'Deepfake Audio Detector',
+    kind: 'Audio deepfake detection · deep learning',
+    chamber: 'The Chamber of False Voices',
+    description:
+      'Tells fake (spoofed) speech apart from real speech. Each clip becomes a log-mel spectrogram, and an ImageNet-pretrained EfficientNet-B0 with a new two-class head classifies it. Trained and tested on ASVspoof 2019 Logical Access.',
+    problem:
+      'Synthetic and converted voices are getting hard to tell from real ones. The first version of this project also looked better than it was: a random split put the same speakers and attacks in both training and testing, so it reported about 99.9% accuracy but only about 80% on new data.',
+    solution:
+      'The rebuild uses the official ASVspoof train, dev and eval splits, so the final test only has unseen speakers and attacks. Training and testing share one preprocessing module, and the model is scored with EER, the standard ASVspoof metric, plus balanced accuracy, because about 90% of the clips are fake.',
+    tech: ['Python', 'PyTorch', 'torchaudio', 'EfficientNet-B0', 'scikit-learn', 'pandas', 'matplotlib'],
+    features: [
+      'Audio-to-log-mel-spectrogram pipeline shared by training and testing',
+      'Official ASVspoof 2019 LA splits (train / dev / eval)',
+      'Class-weighted loss, and a decision threshold picked on dev',
+      'EER overall and for each attack type, balanced accuracy and a confusion matrix',
+      'Seeded runs, early stopping and safe checkpoint loading',
+      'Can check any single audio file',
+    ],
+    challenges:
+      'Finding and fixing a train/test preprocessing mismatch and the data leakage from the random split, which together made the first version look far better than it was.',
+    results: '',
+    image: '',
+    links: [{ label: 'View on GitHub', url: 'https://github.com/autumn0w0/asvspoof-deepfake-audio-detector' }],
+  },
+  {
+    key: 'kravings',
+    title: 'Kravings',
+    kind: 'Food recommendation system',
+    chamber: 'The Hearth of Cravings',
+    description:
+      'A food recommendation system that suggests dishes based on what you love and what you are craving, filtered by cuisine, taste and diet.',
+    problem: '',
+    solution:
+      'Dishes are compared on their name, keywords and description (TF-IDF) and on their cuisine, taste, diet and meat. A Streamlit app has three tabs: find dishes similar to one you love, find dishes by craving (for example "creamy curry" or "noodle soup"), and browse the whole dataset.',
+    tech: ['Python', 'scikit-learn', 'pandas', 'Streamlit'],
+    features: [
+      'Similar dishes to one you love, with diet and cuisine filters',
+      'Search by craving: cuisine, taste, meat, diet and free text',
+      'A searchable table of every dish',
+    ],
+    challenges: '',
+    results: '',
+    image: '',
+    links: [{ label: 'View on GitHub', url: 'https://github.com/autumn0w0/KRAVINGS-Food_Recommendation_System' }],
   },
 ];
 export const allProjectsUrl = 'https://github.com/autumn0w0?tab=repositories';

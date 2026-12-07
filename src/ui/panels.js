@@ -1,7 +1,6 @@
 // HTML for every panel. Content comes from content.js; progress from state.js.
 import { profile, skills, experience, projects, allProjectsUrl, locations } from '../content.js';
 
-const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
 import { state } from '../game/state.js';
 import { yearsOf } from '../world/hall.js';
 import { shortDegree } from '../world/academy.js';
@@ -170,7 +169,7 @@ export function projectHTML(p) {
     ${para('Results', p.results)}
     <div class="btn-row">${p.links.map((l, k) => ext(l.url, `${l.label} ↗`, k === 0 ? 'btn primary' : 'btn')).join('')}</div>
     ${RELICS[p.key] ? claimBox('dungeons', p.key, RELICS[p.key].name, RELICS[p.key].effect, getBuild().relic === p.key) : ''}
-    <p class="muted small proj-foot">Chamber ${ROMAN[i]} of ${projects.length}</p>`;
+    <p class="muted small proj-foot">One of ${projects.length} chambers in the Forgotten Dungeons</p>`;
 }
 
 export function indexHTML() {
@@ -179,13 +178,13 @@ export function indexHTML() {
     <ul class="chamber-list">${projects
       .map(
         (p, i) => `<li>
-          <span class="num">${ROMAN[i]}</span>
+          <span class="num">◆</span>
           <div><b>${p.title}</b><span>${p.chamber} · ${p.kind}</span></div>
           <button class="btn" data-act="project:${p.key}">Read</button>
         </li>`,
       )
       .join('')}</ul>
-    <p class="muted small">The passages loop, so every chamber can be reached from the hall. More projects on ${ext(allProjectsUrl, 'GitHub')}.</p>`;
+    <p class="muted small">Every chamber can be reached through the passages from the hall. More projects on ${ext(allProjectsUrl, 'GitHub')}.</p>`;
 }
 
 // ---- Forge of Creation ----

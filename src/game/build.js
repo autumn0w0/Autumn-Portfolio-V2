@@ -207,7 +207,7 @@ export const TRIALS = {
     goal: 'Reach the door at the bottom of the stair',
     slot: 'relic',
     claimHint: 'Claim a relic in the Dungeons',
-    claimToast: 'Your reward waits: each chamber holds a relic. Read its project and take one.',
+    claimToast: 'Your reward waits: three chambers hold a relic. Read their projects and take one.',
     deathLore: 'The traps hold you fast. The stair is silent again. The fire at the camp still burns.',
   },
   hall: {
