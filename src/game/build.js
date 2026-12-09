@@ -1,7 +1,7 @@
 // Run builds: every road challenge rewards one item from that part of the portfolio,
 // and each item changes how the wanderer fights. Picks are saved in state.build.
 import { skills, experience } from '../content.js';
-import { SLOTS } from '../world/hall.js';
+import { givesReward } from '../world/hall.js';
 import { state, save } from './state.js';
 
 // Weapons from the Forge: one per skill, keyed by the skill's gear type.
@@ -58,12 +58,15 @@ export const RELICS = {
 // Spells from the Academy: one per degree, certification or paper, a second attack on F.
 // `from` says where in the Academy it rests: tome:<i>, cert:<i> or research.
 export const SPELLS = {
-  ward: { from: 'tome:1', name: "Scholar's Ward", type: 'Ward', color: 0xf0d890, cd: 12, effect: 'F raises a shimmering ward that blocks the next two hits within five seconds.' },
-  sparks: { from: 'tome:2', name: 'First Lessons', type: 'Sparks', color: 0xffc070, cd: 6, effect: 'F releases five small sparks that seek out the nearest enemies.' },
-  arc: { from: 'tome:0', name: 'Arc of Insight', type: 'Arc', color: 0x9fd4ff, cd: 5, effect: 'F looses lightning that leaps through up to four enemies.' },
+  ward: { from: 'tome:2', name: "Scholar's Ward", type: 'Ward', color: 0xf0d890, cd: 12, effect: 'F raises a shimmering ward that blocks the next two hits within five seconds.' },
+  sparks: { from: 'tome:3', name: 'First Lessons', type: 'Sparks', color: 0xffc070, cd: 6, effect: 'F releases five small sparks that seek out the nearest enemies.' },
+  arc: { from: 'tome:1', name: 'Arc of Insight', type: 'Arc', color: 0x9fd4ff, cd: 5, effect: 'F looses lightning that leaps through up to four enemies.' },
   cloud: { from: 'cert:0', name: 'Cloudburst', type: 'Cloud', color: 0x8fb8ff, cd: 7, effect: 'F drops a storm ahead of you that strikes everything inside it, again and again.' },
   stream: { from: 'cert:1', name: 'Data Stream', type: 'Beam', color: 0x8fe3b0, cd: 5, effect: 'F fires a beam that pierces everything in a line.' },
   snare: { from: 'cert:2', name: 'Query Snare', type: 'Snare', color: 0xf0b45a, cd: 8, effect: 'F throws a cone of runes that roots enemies in place.' },
+  well: { from: 'tome:0', name: 'Gradient Well', type: 'Well', color: 0xc8a0ff, cd: 9, effect: 'F opens a well ahead of you that drags enemies into its centre for two seconds, then collapses on them.' },
+  leap: { from: 'cert:3', name: 'Region Leap', type: 'Leap', color: 0xffb860, cd: 6, effect: 'F blinks you five paces forward, and the ground cracks where you land, hurting and stunning everything close by.' },
+  serpent: { from: 'cert:4', name: 'Coiling Python', type: 'Serpent', color: 0x9fe070, cd: 7, effect: 'F sends a serpent of light winding forward. It bites everything in its path.' },
   familiar: { from: 'research', name: 'Summon Familiar', type: 'Familiar', color: 0xc8b0ff, cd: 18, effect: 'F calls a small chatbot familiar that fights beside you for ten seconds.' },
 };
 export const spellFrom = (from) => Object.entries(SPELLS).find(([, s]) => s.from === from)?.[0] || null;
@@ -79,14 +82,15 @@ export const currentRelic = () => {
 
 // Accessories: worn, not wielded. Each gives a passive effect and comes from a job in
 // your experience (matched by organisation name). The Hall road offers one per alcove job
-// (your SLOTS most recent); a job with no entry here gets a plain keepsake.
+// (main-room jobs only: cabins and cubicles); a job with no entry here gets a plain keepsake.
 export const ACCESSORIES = [
+  { key: 'rizzume', color: 0x8fe3b0, org: 'Rizzume', name: "Scorekeeper's Amulet", type: 'Ring', effect: 'One kill in four heals a heart.', mods: { killHeal: 0.25 } },
   { key: 'katalyse', color: 0x8fb8ff, org: 'Katalyse AI', name: 'Pipeline Plate', type: 'Armor', effect: 'Three extra hearts.', mods: { maxHp: 3 } },
   { key: 'mangarabbit', color: 0x8fe3b0, org: 'Manga Rabbit', name: "Founder's Mantle", type: 'Armor', effect: 'Slowly heals: one heart every 12 seconds.', mods: { regen: 12 } },
   { key: 'iitb', color: 0xb08cff, org: 'IIT Bombay', name: "Scholar's Circlet", type: 'Talisman', effect: 'You attack 35% faster.', mods: { atkSpeed: 1.35 } },
-  { key: 'gdsc', color: 0x7fb8ff, org: 'Google DSC', name: "Storyteller's Quill", type: 'Talisman', effect: 'Your attacks reach 25% farther.', mods: { reach: 1.25 } },
+  { key: 'gdsc', color: 0x7fb8ff, org: 'GDSC', name: "Storyteller's Quill", type: 'Talisman', effect: 'Your attacks reach 25% farther.', mods: { reach: 1.25 } },
   { key: 'whiteshadows', color: 0xffd257, org: 'White Shadows', name: "Pro's Gauntlets", type: 'Ring', effect: 'One hit in three lands a critical for double damage.', mods: { crit: 0.34 } },
-  { key: 'marvel', color: 0xff6a5a, org: 'Marvel', name: "Beta Tester's Charm", type: 'Talisman', effect: 'Once per trial, survive a killing blow with one heart.', mods: { lastStand: true } },
+  { key: 'marvel', color: 0xff6a5a, org: 'NetEase', name: "Beta Tester's Charm", type: 'Talisman', effect: 'Once per trial, survive a killing blow with one heart.', mods: { lastStand: true } },
   { key: 'dypcet', color: 0xf0b45a, org: 'DYPCET', name: "Coordinator's Buckler", type: 'Shield', effect: 'You take half damage.', mods: { dmgTaken: 0.5 } },
   { key: 'rise', color: 0x9fe8ff, org: 'RISE Media', name: "Freelancer's Boots", type: 'Boots', effect: 'Dash farther, and twice as often.', mods: { dashCd: 0.5, dashDist: 1.3 } },
   { key: 'birch', color: 0x7fe08a, org: 'Birch Biosciences', name: 'Verdant Amulet', type: 'Ring', effect: 'One kill in four heals a heart.', mods: { killHeal: 0.25 } },
@@ -135,7 +139,7 @@ export function accessoryChoices() {
   const worn = getBuild().accessory;
   const seen = new Set();
   return experience
-    .slice(0, SLOTS)
+    .filter(givesReward)
     .map(accessoryFor)
     .filter((a) => !seen.has(a.key) && seen.add(a.key))
     .map((a) => ({ key: a.key, title: a.name, sub: a.org, type: a.type, effect: a.effect, name: a.name, worn: a.key === worn }));
@@ -216,9 +220,9 @@ export const TRIALS = {
     slot: 'accessory',
     rewardTitle: 'Choose an accessory',
     rewardKicker: 'The Hall of Echoes',
-    rewardLore: 'Every echo in the hall offers you something from its work. Pick one to wear: it stays with you, whatever you wield.',
+    rewardLore: 'Every echo at a desk or in a cabin offers you something from its work. Pick one to wear: it stays with you, whatever you wield.',
     claimHint: 'The echoes in the Hall have gifts for you',
-    claimToast: 'Your reward waits: talk to an echo in an alcove and accept its gift.',
+    claimToast: 'Your reward waits: talk to an echo at a desk or in a cabin and accept its gift.',
     deathLore: 'The cold closes in, and the cloister falls silent. The fire at the camp still burns.',
   },
 };
@@ -252,9 +256,9 @@ export function claimReward(id, key) {
   setTrial(id, { claim: false });
   return true;
 }
-// the accessory an alcove job offers (the Freelancing table's older jobs offer none)
+// the accessory a main-room job offers (the conference room and the lounge offer none)
 export function accessoryForJob(i) {
-  if (i >= SLOTS || !experience[i]) return null;
+  if (!experience[i] || !givesReward(experience[i])) return null;
   const a = accessoryFor(experience[i]);
   return { ...a, worn: getBuild().accessory === a.key };
 }
@@ -272,7 +276,7 @@ export function autumnArsenal() {
   const relics = Object.keys(RELICS).filter((k) => k !== b.relic);
   const worn = currentAccessory()?.key;
   const accessories = experience
-    .slice(0, SLOTS)
+    .filter(givesReward)
     .map(accessoryFor)
     .filter((a) => a.key !== worn);
   return { weapons, spells, relics, accessories, unarmed: isUnarmedRun() };

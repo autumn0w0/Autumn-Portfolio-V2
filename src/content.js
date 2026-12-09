@@ -8,7 +8,12 @@ export const profile = {
   // (lists of short strings), shown in its tome when filled in.
   education: [
     {
-      degree: 'B.Tech Computer Science with Data Science Specialization',
+      degree: 'MSc Artificial Intelligence and Machine Learning',
+      institution: 'University of Birmingham Dubai',
+      year: 'In progress',
+    },
+    {
+      degree: 'B.Tech Computer Science and Engineering, Data Science specialization',
       institution: 'D. Y. Patil College of Engineering & Technology, Kolhapur',
       year: '2025',
     },
@@ -34,6 +39,18 @@ export const profile = {
       year: '2023',
       link: 'https://www.credly.com/badges/62d62924-04d1-4183-88b6-10c984de7468/public_url',
     },
+    {
+      title: 'AWS Academy Graduate — AWS Academy Cloud Foundations',
+      institution: 'Amazon Web Services (AWS)',
+      year: 'Jun 2023',
+      link: 'https://www.credly.com/badges/d6ed2225-537f-452a-82b6-ae48cf8b048e',
+    },
+    {
+      title: 'Python',
+      institution: 'Kaggle',
+      year: 'Mar 2023',
+      link: 'https://www.kaggle.com/learn/certification/akhileshdamke/python',
+    },
   ],
   research: [
     {
@@ -46,7 +63,7 @@ export const profile = {
   // Shown at the bonfire. DRAFT: rewrite bio, focus and objectives in your own words.
   bio: [
     'I build AI systems end to end: the models, the data pipelines that feed them and the backends that put them in front of people.',
-    'Most recently I was a Data Engineer at Katalyse AI, after a software engineering internship there. Before that I did research at IIT Bombay and published a paper on a no-code chatbot builder.',
+    'Right now I am studying for an MSc in Artificial Intelligence and Machine Learning at the University of Birmingham Dubai, and on weekends I build AI résumé-matching tools as a freelance AI Engineer at Rizzume, a friend’s startup. Before that I was a Data Engineer at Katalyse AI, did research at IIT Bombay and published a paper on a no-code chatbot builder.',
   ],
   focus: ['LLM systems and RAG', 'AI agents and automation', 'Data engineering for ML', 'Computer vision'],
   objectives: 'To build AI products that hold up in production, and to keep doing research alongside them.',
@@ -188,6 +205,24 @@ export const forgeStations = [
 // the full record below it opens from 'Read full record'.
 export const experience = [
   {
+    org: 'Rizzume',
+    echo: [
+      "A friend's startup. On weekends I helped him build the product: AI that reads a résumé against a job and scores it.",
+      "Matching engines, claim checks against public code, and scoring APIs that answer in under a second and a half.",
+    ],
+    roles: [
+      {
+        title: 'AI Engineer (Freelance)',
+        meta: 'Feb 2026 – Present · Freelance',
+        bullets: [
+          'Architected semantic resume-to-job description matching engines using LangChain, LlamaIndex, and FAISS vector embeddings, boosting skill gap detection accuracy by 42% over legacy keyword parsers.',
+          'Engineered an automated claim verification and discrepancy detection pipeline that cross-references candidate competencies against public code repositories and industry taxonomies, delivering instant 0–100 ATS scores.',
+          'Built high-throughput, low-latency scoring APIs using Python, FastAPI, and Redis caching to process multi-format resumes, slashing end-to-end evaluation latency to <1.5s at scale.',
+        ],
+      },
+    ],
+  },
+  {
     org: 'Katalyse AI',
     echo: [
       "2025, Bangalore. I joined as a software engineering intern, building backend services and APIs for AI products in production.",
@@ -278,7 +313,7 @@ export const experience = [
     ],
   },
   {
-    org: 'Google DSC',
+    org: 'GDSC - DYPCET',
     echo: [
       "Google Developer Student Clubs at DYPCET. I made technical content for student developers.",
       "Workshops, events, and watching the numbers to see what actually helped.",
@@ -328,12 +363,12 @@ export const experience = [
     ],
   },
   {
-    org: 'Marvel Entertainment',
+    org: 'NetEase Games',
+    freelance: true, // sits in the Hall's conference room
     echo: [
       "July 2024: beta testing Marvel Rivals.",
       "I tested mechanics, balance and performance, and wrote up every bug with steps to reproduce it.",
     ],
-    link: 'https://www.linkedin.com/company/marvel-entertainment/',
     roles: [
       {
         title: 'Marvel Rivals – Beta Tester',
@@ -388,7 +423,23 @@ export const experience = [
     ],
   },
   {
+    org: 'Subway',
+    lounge: true, // sits in the Hall's lounge
+    echo: [
+      "May to October 2021: making sandwiches at Subway.",
+      "Quick hands, long queues, and staying calm when the rush hit.",
+    ],
+    roles: [
+      {
+        title: 'Sandwich Maker',
+        meta: 'May 2021 – Oct 2021',
+        bullets: ['Made sandwiches and salads to order for customers at the counter.', 'Kept up with the queue during busy rushes.'],
+      },
+    ],
+  },
+  {
     org: 'Birch Biosciences',
+    freelance: true, // sits in the Hall's conference room
     echo: [
       "Web designer, 2020 to 2021.",
       "Clean layouts in Figma, built from business requirements and refined with the people who would use them.",
@@ -409,6 +460,7 @@ export const experience = [
   },
   {
     org: 'Redwolf',
+    freelance: true, // sits in the Hall's conference room
     echo: [
       "Graphic design for Redwolf, 2019 to 2020.",
       "Merchandise and campaign creatives in Photoshop, Illustrator, Canva and Figma, delivered on tight timelines.",
@@ -429,6 +481,7 @@ export const experience = [
   },
   {
     org: 'ComicSense',
+    freelance: true, // sits in the Hall's conference room
     echo: [
       "Where it started: graphic design at ComicSense, 2018.",
       "Illustrations and promotional art for comic products. The foundation for everything visual since.",
@@ -446,6 +499,49 @@ export const experience = [
         ],
       },
     ],
+  },
+  {
+    org: 'Nagpur SPCA',
+    lounge: true, // sits in the Hall's lounge
+    echo: [
+      "Every summer vacation from 2017 until the 2020 lockdown, I volunteered at the Nagpur SPCA, a shelter for old and abandoned dogs.",
+      "Feeding them, cleaning kennels, and helping with the paperwork that gets a dog a home.",
+    ],
+    roles: [
+      {
+        title: 'Volunteer',
+        meta: 'Summer vacations, 2017 – 2019 · Nagpur',
+        bullets: ['Cared for old and abandoned dogs at the shelter.', 'Fed the dogs and cleaned the kennels.', 'Helped with adoption paperwork.'],
+      },
+    ],
+  },
+  {
+    org: 'Nagpur Anime Club',
+    lounge: true, // sits in the Hall's lounge
+    echo: [
+      "Backstage at CosCon, the Nagpur Anime Club's cosplay convention, every Halloween from 2019 to 2025.",
+      "Fixing costumes at the last minute, and making sure everyone walked on stage at the right moment.",
+    ],
+    roles: [
+      {
+        title: 'Backstage Volunteer',
+        meta: 'CosCon, every Halloween 2019 – 2025 · Nagpur',
+        bullets: ['Helped cosplayers backstage with their costumes.', 'Coordinated when each cosplayer went on stage.'],
+      },
+    ],
+  },
+  // Two jobs under NDA: dark ghosts in the shadowy corner of the Hall. Keep the hints small.
+  {
+    org: 'Classified',
+    nda: true, // a dark ghost in the Hall's shadowy corner
+    echo: ["I can't say much about this one. The work is under NDA.", 'Ask me again some other year.'],
+    roles: [{ title: 'Under NDA', meta: 'Details under NDA', bullets: ['The details of this work are covered by a non-disclosure agreement.'] }],
+  },
+  {
+    org: 'Redacted',
+    nda: true, // a dark ghost in the Hall's shadowy corner
+    echo: ['This one stays in the shadows. NDA.', "All I'll say is that it happened."],
+    roles: [{ title: 'Under NDA', meta: 'Details under NDA', bullets: ['The details of this work are covered by a non-disclosure agreement.'] }],
   },
 ];
 

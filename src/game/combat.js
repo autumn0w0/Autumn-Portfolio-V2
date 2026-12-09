@@ -40,6 +40,8 @@ export class Combat {
     this.spell = currentSpell();
     this.spellCd = 0;
     this.zones = []; // lingering spell areas (Cloudburst)
+    this.wells = []; // Gradient Well: pulls things in, then collapses
+    this.serpents = []; // Coiling Python: a winding, biting light
     this.familiar = null;
     this.ward = null; // Scholar's Ward: { hits, t, mesh }
     this.parryT = 0;
@@ -56,6 +58,10 @@ export class Combat {
     this.numbers = [];
     for (const z of this.zones) this.scene.remove(z.mesh);
     this.zones = [];
+    for (const w of this.wells) this.scene.remove(w.g);
+    this.wells = [];
+    for (const s of this.serpents) s.segs.forEach((m) => this.scene.remove(m));
+    this.serpents = [];
     if (this.familiar) this.scene.remove(this.familiar.obj);
     this.familiar = null;
     if (this.ward) this.player.obj.remove(this.ward.mesh); // the ward never follows you out
@@ -233,6 +239,29 @@ export class Combat {
         const d = f.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), (k - 2) * 0.35);
         this.fire(p, d, { kind: 'orbs', dmg: 1, speed: 10, range: 10, color: sp.color, homing: true }, 'player');
       }
+    } else if (sp.key === 'well') {
+      this.well(p.x + f.x * 4, p.z + f.z * 4, sp.color, 'player');
+    } else if (sp.key === 'leap') {
+      // blink to the farthest open spot up to five paces ahead (it hops over rocks and
+      // props), then crack the ground on landing
+      const from = { x: p.x, z: p.z };
+      this.bursts.emit(p.x, 0.8, p.z, sp.color, 14, 2);
+      const w = this.area.walkable;
+      for (let k = 20; k > 0; k--) {
+        const nx = from.x + f.x * k * 0.25;
+        const nz = from.z + f.z * k * 0.25;
+        if (w(nx, nz)) {
+          p.x = nx;
+          p.z = nz;
+          break;
+        }
+      }
+      this.bolt(from, { x: p.x, z: p.z }, sp.color);
+      this.invuln = Math.max(this.invuln, 0.35);
+      this.pulse(p, 2.4, 2, 1.2, sp.color);
+      this.bursts.emit(p.x, 0.3, p.z, sp.color, 26, 3.5);
+    } else if (sp.key === 'serpent') {
+      this.serpent(p, f, sp.color, 'player');
     } else if (sp.key === 'familiar') {
       if (this.familiar) this.scene.remove(this.familiar.obj);
       const obj = new THREE.Group();
@@ -252,6 +281,44 @@ export class Combat {
       this.bursts.emit(p.x, 1.6, p.z, sp.color, 20, 2);
     }
     return true;
+  }
+
+  // Gradient Well at (x, z): drags enemies (or, if Autumn cast it, the wanderer) towards
+  // its centre for two seconds, then collapses on whatever is still inside.
+  well(x, z, color, owner) {
+    const R = 3.0;
+    const g = new THREE.Group();
+    g.position.set(x, 0.08, z);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(R, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.2, depthWrite: false }));
+    disc.rotation.x = -Math.PI / 2;
+    g.add(disc);
+    // three spiral arms, spinning inwards
+    for (let k = 0; k < 3; k++) {
+      const arm = new THREE.Mesh(
+        new THREE.RingGeometry(R * (0.3 + k * 0.22), R * (0.36 + k * 0.22), 24, 1, k * 2.1, 2.4),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }),
+      );
+      arm.rotation.x = -Math.PI / 2;
+      arm.position.y = 0.01;
+      g.add(arm);
+    }
+    this.scene.add(g);
+    this.wells.push({ g, disc, x, z, r: R, life: 2, owner, color });
+    this.bursts.emit(x, 0.5, z, color, 16, 2);
+  }
+
+  // Coiling Python from p along f: a serpent of light that winds forward and bites
+  // each enemy (or the wanderer, if Autumn cast it) once.
+  serpent(p, f, color, owner) {
+    const segs = [];
+    for (let k = 0; k < 12; k++) {
+      const r = k === 0 ? 0.26 : 0.22 * (1 - k * 0.05);
+      const m = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), new THREE.MeshBasicMaterial({ color: k === 0 ? 0xe8ffd0 : color, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false }));
+      m.visible = false;
+      this.scene.add(m);
+      segs.push(m);
+    }
+    this.serpents.push({ ox: p.x, oz: p.z, fx: f.x, fz: f.z, dist: 0.4, len: 11, speed: 8.5, trail: [], segs, hit: new Set(), owner, color, fade: 0, bit: false });
   }
 
   // a jagged bolt of lightning between two points
@@ -529,6 +596,88 @@ export class Combat {
       if (z.life <= 0) this.scene.remove(z.mesh);
     }
     this.zones = this.zones.filter((z) => z.life > 0);
+    // Gradient Wells: pull, then collapse
+    for (const w of this.wells) {
+      w.life -= dt;
+      w.g.rotation.y += dt * 2.5;
+      w.disc.material.opacity = 0.14 + Math.sin(t * 10) * 0.05 + (1 - w.life / 2) * 0.12;
+      const pull = (pos, rad, speed) => {
+        const dx = w.x - pos.x;
+        const dz = w.z - pos.z;
+        const d = Math.hypot(dx, dz);
+        if (d < w.r + rad && d > 0.25) {
+          const k = Math.min(d - 0.2, speed * dt);
+          this.push(pos, (dx / d) * k, (dz / d) * k);
+        }
+      };
+      if (w.owner === 'player') {
+        for (const e of this.enemies) {
+          if (e.dead || e.untouchable || e.spawnT > 0) continue;
+          const pos = { x: e.x, z: e.z };
+          pull(pos, e.r, 3.4);
+          e.x = pos.x;
+          e.z = pos.z;
+        }
+      } else if (!this.dead) pull(p, PR, 2.1);
+      if (Math.random() < dt * 12) this.bursts.emit(w.x + (Math.random() - 0.5) * w.r * 1.6, 0.3, w.z + (Math.random() - 0.5) * w.r * 1.6, w.color, 1, 0.6);
+      if (w.life <= 0) {
+        // the collapse
+        this.ringFx({ x: w.x, z: w.z }, w.r, w.color);
+        this.bursts.emit(w.x, 0.6, w.z, w.color, 34, 4.5);
+        this.shake = Math.max(this.shake, 0.25);
+        if (w.owner === 'player') {
+          for (const e of this.enemies) {
+            if (e.dead || e.untouchable) continue;
+            const dx = e.x - w.x;
+            const dz = e.z - w.z;
+            const d = Math.hypot(dx, dz) || 1;
+            if (d < w.r + e.r) this.hit(e, 3, dx / d, dz / d, 1.2);
+          }
+        } else if (Math.hypot(p.x - w.x, p.z - w.z) < 2.0) this.hurt(2, w.x, w.z);
+        this.scene.remove(w.g);
+      }
+    }
+    this.wells = this.wells.filter((w) => w.life > 0);
+    // Coiling Pythons: wind forward, biting as they go
+    for (const s of this.serpents) {
+      if (s.dist < s.len) {
+        s.dist += s.speed * dt;
+        const side = Math.sin(s.dist * 1.4) * 0.85;
+        const hx = s.ox + s.fx * s.dist - s.fz * side;
+        const hz = s.oz + s.fz * s.dist + s.fx * side;
+        const last = s.trail[0];
+        if (!last || Math.hypot(hx - last.x, hz - last.z) > 0.12) {
+          s.trail.unshift({ x: hx, z: hz });
+          if (s.trail.length > 60) s.trail.pop();
+        }
+        if (s.owner === 'player') {
+          for (const e of this.enemies) {
+            if (e.dead || e.untouchable || s.hit.has(e)) continue;
+            if (Math.hypot(e.x - hx, e.z - hz) < e.r + 0.55) {
+              s.hit.add(e);
+              this.hit(e, 2, s.fx, s.fz, 0.5);
+              this.bursts.emit(hx, 0.6, hz, s.color, 10, 2);
+            }
+          }
+        } else if (!s.bit && !this.dead && Math.hypot(p.x - hx, p.z - hz) < PR + 0.5) {
+          s.bit = true;
+          this.hurt(1, hx, hz);
+        }
+      } else s.fade += dt;
+      s.segs.forEach((m, k) => {
+        const q = s.trail[Math.min(s.trail.length - 1, k * 3)];
+        if (q) {
+          m.visible = true;
+          m.position.set(q.x, 0.5 + Math.sin(t * 9 + k * 0.8) * 0.06, q.z);
+        }
+        m.material.opacity = 0.9 * Math.max(0, 1 - s.fade / 0.4);
+      });
+      if (s.fade > 0.4) {
+        s.segs.forEach((m) => this.scene.remove(m));
+        s.done = true;
+      }
+    }
+    this.serpents = this.serpents.filter((s) => !s.done);
     // the familiar hovers by your shoulder and fires at the nearest enemy
     if (this.familiar) {
       const fm = this.familiar;

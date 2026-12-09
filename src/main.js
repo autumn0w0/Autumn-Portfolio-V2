@@ -291,6 +291,7 @@ function arrived(id) {
   // a won trial's reward is waiting here
   if (hasClaim(id)) setTimeout(() => ui.toast(TRIALS[id].claimToast, 6000), 1800);
   if (id === 'dungeons') lastRoom = 'hall';
+  if (id === 'hall') lastRoom = 'main';
   if (complete(`discover:${id}`)) {
     ui.banner(area.name, 'Location discovered');
     player.discover();
@@ -491,7 +492,7 @@ const handlers = {
       lines: hasClaim('academy')
         ? [
             'You read the runes right. The archive owes you a spell.',
-            'His degree, each sealed certificate and his paper all hold one. Read them, then learn the one you want.',
+            'Each of his degrees, each sealed certificate and his paper hold one. Read them, then learn the one you want.',
             'Only one, mind. The rest stay on the shelves.',
           ]
         : [
@@ -724,6 +725,7 @@ function tick(now) {
       lastRoom = room;
       const i = projects.findIndex((p) => p.key === room);
       if (i >= 0) ui.banner(projects[i].title, projects[i].chamber);
+      else if (area.roomBanner?.[room]) ui.banner(...area.roomBanner[room]);
     }
   }
 

@@ -241,7 +241,7 @@ export function echoHTML(i) {
       .join('')}
     <div class="btn-row echo-nav">
       ${prev !== undefined ? `<button class="btn" data-act="echo:${prev}">← Earlier</button>` : ''}
-      ${ext(e.link, `${e.org} on LinkedIn ↗`, 'btn')}
+      ${e.link ? ext(e.link, `${e.org} on LinkedIn ↗`, 'btn') : ''}
       ${next !== undefined ? `<button class="btn" data-act="echo:${next}">Later →</button>` : ''}
     </div>${echoClaim(i)}`;
 }
@@ -421,7 +421,7 @@ export function archiveHTML() {
         'The Hall of Echoes · most recent first',
         `<div class="arc-exp">${experience
           .map(
-            (e) => `<article><h3>${ext(e.link, e.org)}</h3>${e.roles
+            (e) => `<article><h3>${e.link ? ext(e.link, e.org) : e.org}</h3>${e.roles
               .map((r) => `<div class="role"><b>${r.title}</b><span class="muted">${r.meta}</span><ul>${r.bullets.map((x) => `<li>${x}</li>`).join('')}</ul></div>`)
               .join('')}</article>`,
           )

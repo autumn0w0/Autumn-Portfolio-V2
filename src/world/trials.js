@@ -1799,6 +1799,16 @@ export function buildTrialGate(scene, { quality = 'high' } = {}) {
           const dir = new THREE.Vector3(nx, 0, nz).applyAxisAngle(new THREE.Vector3(0, 1, 0), (k - 2) * 0.4);
           c.fire({ x: e.x, z: e.z }, dir, { color: sp.color, speed: 5.5, range: 12, dmg: 1, homing: true }, 'enemy');
         }
+      } else if (key === 'well') {
+        // a well opens under you; get out before it collapses
+        tele(worldCircle(p.x, p.z, 3.0, sp.color, 0.2), 0.8, { kind: 'well', x: p.x, z: p.z, color: sp.color });
+      } else if (key === 'leap') {
+        // she marks a spot beside you, then lands on it
+        const lx = p.x - nx * 1.4;
+        const lz = p.z - nz * 1.4;
+        tele(worldCircle(lx, lz, 2.4, sp.color, 0.2), 0.75, { kind: 'leap', x: lx, z: lz, color: sp.color });
+      } else if (key === 'serpent') {
+        tele(worldStrip(e.x, e.z, e.x + nx * 11, e.z + nz * 11, 1.9, sp.color, 0.15), 0.45, { kind: 'serpent', x: e.x, z: e.z, fx: nx, fz: nz, color: sp.color });
       } else if (key === 'familiar') {
         const fam = c.addBoss({
           obj: new THREE.Group(),
@@ -1966,6 +1976,25 @@ export function buildTrialGate(scene, { quality = 'high' } = {}) {
             c.rootT = 1.2;
             this.emit('say', 'You are rooted by the Query Snare!');
           }
+        } else if (f.kind === 'well') {
+          c.well(f.x, f.z, f.color, 'enemy');
+        } else if (f.kind === 'leap') {
+          const au = this.au;
+          if (walkable(f.x, f.z)) {
+            c.bursts.emit(au.x, 0.6, au.z, f.color, 14, 2);
+            autumn.obj.position.x = au.x = f.x;
+            autumn.obj.position.z = au.z = f.z;
+          }
+          c.ringFx({ x: f.x, z: f.z }, 2.4, f.color);
+          c.bursts.emit(f.x, 0.3, f.z, f.color, 26, 3.5);
+          c.shake = Math.max(c.shake, 0.25);
+          const d = Math.hypot(p.x - f.x, p.z - f.z);
+          if (d < 2.4) {
+            c.hurt(1, f.x, f.z);
+            c.push(p, ((p.x - f.x) / (d || 1)) * 1.5, ((p.z - f.z) / (d || 1)) * 1.5);
+          }
+        } else if (f.kind === 'serpent') {
+          c.serpent({ x: f.x, z: f.z }, new THREE.Vector3(f.fx, 0, f.fz), f.color, 'enemy');
         } else if (f.kind === 'pulse') {
           c.bursts.emit(f.x, 0.6, f.z, 0xffc070, 30, 5);
           c.shake = Math.max(c.shake, 0.2);
