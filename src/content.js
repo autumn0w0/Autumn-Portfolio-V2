@@ -533,14 +533,14 @@ export const experience = [
   // Two jobs under NDA: dark ghosts in the shadowy corner of the Hall. Keep the hints small.
   {
     org: 'Classified',
-    nda: true, // a dark ghost in the Hall's shadowy corner
-    echo: ["I can't say much about this one. The work is under NDA.", 'Ask me again some other year.'],
+    nda: true,
+    echo: ['10**100. Surely that means something.', 'Ask me again some other year.'],
     roles: [{ title: 'Under NDA', meta: 'Details under NDA', bullets: ['The details of this work are covered by a non-disclosure agreement.'] }],
   },
   {
     org: 'Redacted',
-    nda: true, // a dark ghost in the Hall's shadowy corner
-    echo: ['This one stays in the shadows. NDA.', "All I'll say is that it happened."],
+    nda: true,
+    echo: ['Sphere in hand. Pal in sight.', 'Some things are better left uncaught.'],
     roles: [{ title: 'Under NDA', meta: 'Details under NDA', bullets: ['The details of this work are covered by a non-disclosure agreement.'] }],
   },
 ];

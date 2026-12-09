@@ -1,5 +1,5 @@
 // Life around the Ashen Camp: the clearings between the five roads, and who lives in them.
-//   upper left  - a sand volleyball court (Ser Bumpwell and Old Wynn, mid-rally)
+//   upper left  - a sand volleyball court (Sir Wade and Monsieur LeBeau, mid-rally)
 //   upper right - a little beach, half sand and half water, with Nibbles the shark
 //   lower right - the camp kitchen: tent, cookfire and Tank the tortoise
 //   bottom      - an overgrown, half-ruined arcade, guarded by an ancient robot spider
@@ -150,15 +150,14 @@ const knightLines = (() => {
   let first = true;
   const more = picker(
     [
-      'Fun fact: he wrote every polygon of me by hand. In code. If you’re hiring, that’s your cue.',
-      'I asked for a dragon to fight. I got a volleyball net. Honestly? Better deal.',
-      'You can’t scroll this portfolio. You have to walk it. I think that’s beautiful. My knees disagree.',
-      'Every time someone opens this page, the rally starts over. This is rally number ten thousand. Probably. I stopped counting at two.',
-      'Don’t tell Wynn, but I practise my serve in the training yard. On the dummy. The dummy did not enjoy it.',
-      'Have you been to the beach? There’s a shark. With legs. The shark is the real main character here.',
-      'Go and say hi to Akhilesh by the fire. He’ll pretend he didn’t build me.',
-      'Psst. Somebody dropped a note by the old wall out west, past the court. You didn’t hear it from me. You heard it from a knight in a bucket.',
-      'I’m not sweating. The helmet is sweating. There’s a difference.',
+      'Yeah, I know. I’m stuck inside Akhilesh’s portfolio. Trust me, I’ve filed several complaints. None have been answered.',
+      'Fun fact: Akhilesh built every polygon of me by hand. In code. If you’re hiring, that’s your cue. I accept payment in tacos.',
+      'I asked for a dragon to fight. I got a volleyball net. Honestly? Character development.',
+      'You can’t scroll through this portfolio. You have to walk it. Beautiful concept. Terrible for my knees.',
+      'Every time someone opens this page, the rally starts over. This is rally number ten thousand. I stopped counting after three.',
+      'Don’t tell Monsieur LeBeau, but I practise my serves in the training yard. The training dummy has requested a restraining order.',
+      'Go say hi to Akhilesh by the fire. He built this entire kingdom, and somehow forgot to give me a salary.',
+      'I asked the developer for guns. He gave me a volleyball. I asked for freedom. He gave me another dialogue line.'
     ],
     2,
   );
@@ -166,8 +165,8 @@ const knightLines = (() => {
     if (first) {
       first = false;
       return [
-        'Oh! A visitor. Hi. Yes, I know I’m a knight in somebody’s portfolio. Don’t make it weird.',
-        'While I’m stuck in Autumn’s portfolio, I’m making the most of it by improving my volleyball skills.',
+         'Oh! A visitor. Hey! Yes, I know I’m a knight trapped inside Akhilesh’s portfolio. Trust me, I’m still processing that too.',
+         'Well, while I’m stuck in someone’s portfolio, I might as well make the most of it. So I’ve decided to become the greatest volleyball player this kingdom has ever seen.'
       ];
     }
     return more();
@@ -176,18 +175,21 @@ const knightLines = (() => {
 
 const wynnLines = cycler(
   [
-    'Keep your eyes on the ball, not on the knight. He talks too much.',
-    'Forty years on the road, and I end up as a setter. The kingdom has a sense of humour.',
-    'The trick is soft hands. Same with people. Same with code, he tells me.',
-    'Bumpwell thinks he’s winning. I let him think it. It keeps the rally going.',
-    'There’s a shark down at the beach who plays better than both of us.',
-    'Every rally ends. The good ones teach you something before they do.',
-    'Akhilesh plays too, when he thinks nobody is watching. Terrible serve. Wonderful spirit.',
-    'Stretch before you take the Gate road. Trust an old man on this.',
-    'Sand gets everywhere. Your boots, your pack, your soul.',
-    'Win or lose, we eat at the cookfire after. Tank always gets there first. Nobody knows how.',
-    'Ten thousand rallies, and that net has never moved an inch. I respect that net.',
-    'Go on, wanderer. The kingdom won’t explore itself. Well, it might. But you’d miss it.',
+    "Keep your eyes on the ball, ma belle, not on the knight. He talks enough for both of us. Trust me, cher.",
+
+    "Forty years on the road, and here I am... a volleyball setter. Ah, la vie! At least I've still got my charm.",
+
+    "The trick is soft hands, mon ami. Works with cards, works with people... and works wonders with the ladies.",
+
+    "Bumpwell thinks he's winning. I let him think it. A gentleman knows when to let another man have his little victories.",
+
+    "There's a shark down at the beach who plays better than both of us. Magnifique teeth, terrible manners. Quel dommage!",
+
+    "Ah, Rouage! Now there's a fellow with a few screws loose. Wonderful chap, though. Got a heart bigger than his toolbox.",
+
+    "Sir Wade keeps blabbering about being trapped in some portfolio. I keep telling him to enjoy the game. He never listens.",
+
+    "Well, hello there, gorgeous. Name's Remy. But for you, cher, you can call me whenever you like."
   ],
   3,
 );
@@ -276,7 +278,7 @@ function buildCourt({ scene, b, addCol, updaters, interactables }) {
 
   // The match: they rally back and forth; now and then one of them misses, the ball drops on their side,
   // the winner celebrates, and they walk round the net and swap ends. The winner serves the next rally.
-  const sideOf = [1, -1]; // which end of the court each player is on: [Ser Bumpwell, Old Wynn]
+  const sideOf = [1, -1]; // which end of the court each player is on: [Sir Wade, Monsieur LeBeau]
   const SX = sideOf.map((s) => s * 2.05); // across the net
   const face = sideOf.map((s) => -s);
   const facing = (i) => faceScreen(-sideOf[i] * CA[0], -sideOf[i] * CA[1] - 0.25);
@@ -294,8 +296,8 @@ function buildCourt({ scene, b, addCol, updaters, interactables }) {
     return c;
   });
   const its = [
-    { id: 'talk:knight', r: 2.3, y: 2.7, label: 'Talk to Ser Bumpwell', talk: () => ({ name: 'Ser Bumpwell', title: 'Knight of the volleyball court', lines: knightLines() }) },
-    { id: 'talk:wynn', r: 2.3, y: 2.6, label: 'Talk to Old Wynn', talk: () => ({ name: 'Old Wynn', title: 'Setter, sage, sand enthusiast', lines: wynnLines() }) },
+    { id: 'talk:knight', r: 2.3, y: 2.7, label: 'Talk to Sir Wade', talk: () => ({ name: 'Sir Wade', title: 'Knight of the fourth-Wall', lines: knightLines() }) },
+    { id: 'talk:wynn', r: 2.3, y: 2.6, label: 'Talk to Monsieur LeBeau', talk: () => ({ name: 'Monsieur LeBeau', title: 'The Cajun Cardmaster', lines: wynnLines() }) },
   ];
   its.forEach((it) => interactables.push(it));
   const rigs = [knight, wynn];
@@ -462,7 +464,7 @@ function hipLantern(r) {
   lan.rotation.set(0, 0, 0.08);
 }
 
-// Ser Bumpwell: a stocky knight in crimson-and-charcoal plate, slab-faced great helm with an amber visor,
+// Sir Wade: a stocky knight in crimson-and-charcoal plate, slab-faced great helm with an amber visor,
 // and two swords crossed on his back.
 function makeKnight() {
   const r = buildAdventurer({ cloak: 0x8e2a24, trim: 0xd8a84a, leather: 0x2e2a2c, boots: 0x1e1b1c, pack: false, lantern: true });
@@ -962,7 +964,7 @@ function buildShark({ scene, updaters, interactables, towel }) {
             title: 'Cruising the shallows',
             lines: ['Nibbles is circling the shallows with its fin up, trying very hard to look scary.', 'It isn’t working. It waves a fin at you when it passes.'],
           }
-        : { name: 'Nibbles', title: 'A small shark who loves the beach', lines: nibblesLines() },
+        : { name: 'Nibbles', title: 'A small land shark who loves the beach', lines: nibblesLines() },
   };
   interactables.push(it);
   let inWater = false;
@@ -1795,12 +1797,15 @@ function buildGuardian({ scene, addCol, updaters, interactables }) {
   });
 }
 const guardianLines = cycler(
-  [
-    'Its servos hum quietly as it patrols the arcade floor, red optics sweeping the dark.',
-    'It stops, scans you from head to boot, and its five red eyes flare amber. Then it decides you are not a threat. Today.',
-    'Long, jointed legs click against the stone as it walks its beat between the broken machines.',
-    'Nobody told it the people it served are long gone. It keeps watch anyway, every day.',
-  ],
+    [
+      'I was built by the Spider Order to guard these halls. Long after they vanished, my watch continues.',
+
+      'The ancient tunes must never fade. Every machine, every game, every memory... under my protection.',
+
+      'Scanning... no hostile intent detected. You may pass, little human. Try not to break anything. I have enough repairs to do.',
+
+      'My creators are long gone, but their greatest invention remains. No, not me. The arcade, of course. Though I am rather impressive.'
+    ],
   1,
 );
 
