@@ -8,7 +8,7 @@
 // Zones are in screen space (sx east, sy north), like everything else in camp.js.
 import * as THREE from 'three';
 import { S, faceScreen, glowTexture } from './geo.js';
-import { buildAdventurer } from './player.js';
+import { buildAdventurer, makeKnight, makeWynn, makeShark, makeTank, makeSpiderBot, makeCat, LOOKS, bustFor } from './characters.js';
 import { Fire, textSprite } from './effects.js';
 import * as P from './props.js';
 import { trialCleared } from '../game/build.js';
@@ -267,6 +267,8 @@ function buildCourt({ scene, b, addCol, updaters, interactables }) {
   // the players
   const knight = makeKnight();
   const wynn = makeWynn();
+  knight.root.rotation.y = faceScreen(-CA[0], -CA[1] - 0.25); // facing each other across the net
+  wynn.root.rotation.y = faceScreen(CA[0], CA[1] - 0.25);
   scene.add(knight.root, wynn.root);
   const ballMat = lam(0xf0e4c4, { emissive: 0x2a2418 });
   const ball = part(scene, new THREE.SphereGeometry(0.17, 10, 8), ballMat);
@@ -296,8 +298,8 @@ function buildCourt({ scene, b, addCol, updaters, interactables }) {
     return c;
   });
   const its = [
-    { id: 'talk:knight', r: 2.3, y: 2.7, label: 'Talk to Sir Wade', bust: knight.root, talk: () => ({ name: 'Sir Wade', title: 'Knight of the fourth-Wall', lines: knightLines() }) },
-    { id: 'talk:wynn', r: 2.3, y: 2.6, label: 'Talk to Monsieur LeBeau', bust: wynn.root, talk: () => ({ name: 'Monsieur LeBeau', title: 'The Cajun Cardmaster', lines: wynnLines() }) },
+    { id: 'talk:knight', r: 2.3, y: 2.7, label: 'Talk to Sir Wade', bust: bustFor('sirWade', knight), talk: () => ({ name: 'Sir Wade', title: 'Knight of the fourth-Wall', lines: knightLines() }) },
+    { id: 'talk:wynn', r: 2.3, y: 2.6, label: 'Talk to Monsieur LeBeau', bust: bustFor('leBeau', wynn), talk: () => ({ name: 'Monsieur LeBeau', title: 'The Cajun Cardmaster', lines: wynnLines() }) },
   ];
   its.forEach((it) => interactables.push(it));
   const rigs = [knight, wynn];
@@ -455,282 +457,8 @@ function buildCourt({ scene, b, addCol, updaters, interactables }) {
   });
 }
 
-// The same lantern the player carries, but hung from the belt so it stays put while they play.
-function hipLantern(r) {
-  const lan = r.light && r.light.parent;
-  if (!lan) return;
-  r.torso.add(lan);
-  lan.position.set(0.3, 0.02, 0.16);
-  lan.rotation.set(0, 0, 0.08);
-}
 
-// Sir Wade: a stocky knight in crimson-and-charcoal plate, slab-faced great helm with an amber visor,
-// and two swords crossed on his back.
-function makeKnight() {
-  const r = buildAdventurer({ cloak: 0x8e2a24, trim: 0xd8a84a, leather: 0x2e2a2c, boots: 0x1e1b1c, pack: false, lantern: true });
-  r.root.rotation.y = faceScreen(-CA[0], -CA[1] - 0.25);
-  r.head.children.forEach((c) => (c.visible = false));
-  // no cloak for this one: hide the rig's cloak, hem, mantle and clasp
-  r.torso.children.forEach((c) => {
-    const t = c.geometry && c.geometry.type;
-    const g = c.geometry && c.geometry.parameters;
-    if (t === 'TorusGeometry' || t === 'SphereGeometry' || (g && (g.openEnded || g.radiusBottom === 0.42))) c.visible = false;
-  });
 
-  const red = lam(0x9a2c26, { emissive: 0x1a0504 });
-  const redDk = lam(0x6e1e1c, { emissive: 0x120303 });
-  const char = lam(0x2e2a2c);
-  const strap = lam(0x4a3428);
-  const brass = lam(0xd8a84a);
-  const steel = lam(0x8a8e94, { emissive: 0x101214 });
-
-  r.torso.scale.set(1.14, 1, 1.12);
-
-  // breastplate: a chunky faceted chest with a darker waist band
-  const chest = part(r.torso, new THREE.CylinderGeometry(0.3, 0.25, 0.4, 6), red, 0, 0.48, 0.02);
-  chest.rotation.y = Math.PI / 6;
-  part(r.torso, new THREE.BoxGeometry(0.34, 0.16, 0.08), redDk, 0, 0.5, 0.25).rotation.x = -0.15;
-  part(r.torso, new THREE.CylinderGeometry(0.25, 0.27, 0.16, 6), char, 0, 0.2, 0).rotation.y = Math.PI / 6;
-  part(r.torso, new THREE.CylinderGeometry(0.3, 0.3, 0.08, 7), strap, 0, 0.06, 0); // heavy belt
-  part(r.torso, new THREE.BoxGeometry(0.1, 0.09, 0.05), brass, 0, 0.06, 0.3);
-  // tasset and a crimson fauld at the front
-  part(r.torso, new THREE.BoxGeometry(0.22, 0.2, 0.06), red, 0, -0.06, 0.24).rotation.x = 0.12;
-
-  // great helm: a squared slab face with a glowing amber slit
-  part(r.head, new THREE.CylinderGeometry(0.22, 0.24, 0.46, 8), red, 0, 0.02, 0);
-  part(r.head, new THREE.SphereGeometry(0.22, 8, 4, 0, TAU, 0, Math.PI / 2), red, 0, 0.25, 0);
-  part(r.head, new THREE.BoxGeometry(0.05, 0.28, 0.46), char, 0, 0.3, 0); // crest ridge
-  part(r.head, new THREE.BoxGeometry(0.34, 0.3, 0.08), redDk, 0, -0.04, 0.2); // face slab
-  part(r.head, new THREE.BoxGeometry(0.36, 0.06, 0.1), char, 0, 0.06, 0.22); // brow
-  part(r.head, new THREE.BoxGeometry(0.28, 0.035, 0.02), basic(0xffb050), 0, 0.02, 0.255, false); // visor slit
-  for (const s of [-1, 1]) part(r.head, new THREE.CylinderGeometry(0.05, 0.05, 0.04, 6), char, s * 0.235, 0.0, 0).rotation.z = Math.PI / 2; // rivets
-  part(r.head, new THREE.CylinderGeometry(0.2, 0.25, 0.08, 8), char, 0, -0.24, 0); // gorget
-
-  // arms: big angled pauldrons, crimson vambraces, charcoal gauntlets
-  r.arms.forEach((a, i) => {
-    const s = i ? 1 : -1;
-    a.children[0].material = char;
-    const pd = part(a, new THREE.BoxGeometry(0.3, 0.16, 0.3), red, s * 0.04, 0.03, 0);
-    pd.rotation.z = s * -0.35;
-    part(a, new THREE.BoxGeometry(0.32, 0.04, 0.32), char, s * 0.06, -0.06, 0).rotation.z = s * -0.35;
-    part(a, new THREE.BoxGeometry(0.17, 0.22, 0.18), red, 0, -0.36, 0);
-    part(a, new THREE.BoxGeometry(0.15, 0.15, 0.15), char, 0, -0.55, 0.01);
-  });
-
-  // legs: charcoal with crimson knee guards and greaves
-  r.legs.forEach((l) => {
-    l.children[0].material = char;
-    part(l, new THREE.BoxGeometry(0.2, 0.14, 0.12), red, 0, -0.42, 0.08).rotation.x = 0.2;
-    part(l, new THREE.BoxGeometry(0.21, 0.24, 0.24), redDk, 0, -0.6, 0.03);
-  });
-
-  // two swords crossed on his back, hilts up over the shoulders
-  const swordRack = new THREE.Group();
-  r.torso.add(swordRack);
-  swordRack.position.set(0, 0.36, -0.3); // behind the torso (front is +z)
-
-  [-1, 1].forEach((s, i) => {
-    const sword = new THREE.Group();
-    swordRack.add(sword);
-    sword.position.z = i ? -0.03 : 0; // small offset so the blades don't overlap
-    sword.rotation.z = s * 0.65;      // the X pattern
-
-    // blade (pointing down) with a tapered tip
-    part(sword, new THREE.BoxGeometry(0.07, 0.62, 0.02), steel, 0, -0.16, 0);
-    const tip = part(sword, new THREE.ConeGeometry(0.05, 0.1, 4), steel, 0, -0.52, 0);
-    tip.rotation.set(Math.PI, Math.PI / 4, 0);
-    tip.scale.z = 0.3;
-    part(sword, new THREE.BoxGeometry(0.02, 0.5, 0.025), char, 0, -0.12, 0); // fuller (groove)
-
-    // hilt: crossguard, leather grip, brass pommel
-    part(sword, new THREE.BoxGeometry(0.22, 0.04, 0.05), brass, 0, 0.17, 0);
-    part(sword, new THREE.CylinderGeometry(0.025, 0.025, 0.14, 6), strap, 0, 0.26, 0);
-    part(sword, new THREE.SphereGeometry(0.035, 6, 4), brass, 0, 0.35, 0);
-  });
-
-  // X-shaped harness over the chest to hold the swords
-  for (const s of [-1, 1]) {
-    const band = part(r.torso, new THREE.BoxGeometry(0.05, 0.62, 0.62), strap, 0, 0.38, 0);
-    band.rotation.z = s * 0.6;
-  }
-  part(r.torso, new THREE.CylinderGeometry(0.045, 0.045, 0.03, 8), brass, 0, 0.38, 0.32)
-    .rotation.x = Math.PI / 2; // buckle where the straps cross
-
-  hipLantern(r);
-  return r;
-}
-
-// Wynn: a wandering knight in a long brown coat over charcoal plate, a steel helm with a black
-// face plate and glowing red eyes, a steel staff slung across his back, and four small purple
-// suns orbiting him. Hands empty.
-function makeWynn() {
-  const r = buildAdventurer({ cloak: 0x7a4a2c, trim: 0x5a3420, leather: 0x2e2c34, boots: 0x24222a, pack: false, lantern: true });
-  r.root.rotation.y = faceScreen(CA[0], CA[1] - 0.25);
-  r.head.children.forEach((c) => (c.visible = false));
-  // hide the rig's cloak, hem, mantle and clasp: the long coat below replaces them
-  r.torso.children.forEach((c) => {
-    const t = c.geometry && c.geometry.type;
-    const g = c.geometry && c.geometry.parameters;
-    if (t === 'TorusGeometry' || t === 'SphereGeometry' || (g && (g.openEnded || g.radiusBottom === 0.42))) c.visible = false;
-  });
-
-  const coat = lam(0x7a4a2c);
-  const coatDk = lam(0x5a3420);
-  const char = lam(0x3a3842);
-  const charDk = lam(0x26242c);
-  const steel = lam(0x8a8e96, { emissive: 0x101214 });
-  const steelDk = lam(0x5e626a);
-  const leather = lam(0x6a4428);
-  const black = basic(0x0a0a0c);
-  const redEye = basic(0xff2a1a);
-
-  r.torso.scale.set(1.14, 1, 1.12);
-
-  // ---- armor under the coat: segmented charcoal plate ----
-  const chest = part(r.torso, new THREE.CylinderGeometry(0.29, 0.25, 0.4, 6), char, 0, 0.48, 0.02);
-  chest.rotation.y = Math.PI / 6;
-  part(r.torso, new THREE.BoxGeometry(0.26, 0.12, 0.06), charDk, 0, 0.36, 0.25); // chest plate edge
-  part(r.torso, new THREE.CylinderGeometry(0.25, 0.27, 0.18, 6), charDk, 0, 0.2, 0).rotation.y = Math.PI / 6; // waist plates
-  part(r.torso, new THREE.CylinderGeometry(0.28, 0.28, 0.07, 7), leather, 0, 0.07, 0); // belt
-  part(r.torso, new THREE.BoxGeometry(0.2, 0.2, 0.06), charDk, 0, -0.06, 0.23).rotation.x = 0.1; // front tasset
-
-  // ---- long open coat: side panels, lapels, high collar, long skirt ----
-  for (const s of [-1, 1]) {
-    // side/front panels leave the middle open so the armor shows
-    part(r.torso, new THREE.BoxGeometry(0.15, 0.5, 0.52), coat, s * 0.25, 0.42, 0);
-    // lapel folded back
-    const lapel = part(r.torso, new THREE.BoxGeometry(0.1, 0.3, 0.04), coatDk, s * 0.17, 0.52, 0.27);
-    lapel.rotation.z = s * 0.25;
-    // collar wings
-    const wing = part(r.torso, new THREE.BoxGeometry(0.06, 0.26, 0.22), coat, s * 0.24, 0.74, -0.04);
-    wing.rotation.z = s * -0.25;
-    // long skirt panels down to the knees, flaring slightly
-    const skirt = part(r.torso, new THREE.BoxGeometry(0.2, 0.66, 0.48), coat, s * 0.2, -0.24, 0);
-    skirt.rotation.z = s * 0.07;
-    part(r.torso, new THREE.BoxGeometry(0.03, 0.62, 0.02), coatDk, s * 0.11, -0.24, 0.24); // front edge
-  }
-  part(r.torso, new THREE.BoxGeometry(0.52, 0.5, 0.1), coat, 0, 0.42, -0.23);   // back panel
-  part(r.torso, new THREE.BoxGeometry(0.5, 0.66, 0.1), coatDk, 0, -0.24, -0.22); // back skirt
-  const collar = part(r.torso, new THREE.BoxGeometry(0.52, 0.26, 0.07), coat, 0, 0.76, -0.2);
-  collar.rotation.x = -0.3; // tall collar rising behind the helm
-
-  // ---- helm: rounded steel dome, black face plate, glowing red eyes ----
-  part(r.head, new THREE.CylinderGeometry(0.23, 0.24, 0.3, 8), steel, 0, 0.0, 0);
-  const dome = part(r.head, new THREE.SphereGeometry(0.23, 8, 5, 0, TAU, 0, Math.PI / 2), steel, 0, 0.15, 0);
-  dome.scale.y = 1.15;
-  part(r.head, new THREE.BoxGeometry(0.06, 0.3, 0.48), steelDk, 0, 0.22, 0); // center ridge
-  part(r.head, new THREE.BoxGeometry(0.38, 0.06, 0.1), steelDk, 0, 0.1, 0.2); // brow
-  part(r.head, new THREE.BoxGeometry(0.32, 0.16, 0.06), black, 0, 0.0, 0.215, false); // eye band
-  part(r.head, new THREE.BoxGeometry(0.15, 0.16, 0.06), black, 0, -0.14, 0.215, false); // T-shaped mouth plate
-  for (const s of [-1, 1]) {
-    // angry slanted red eyes
-    const eye = part(r.head, new THREE.BoxGeometry(0.07, 0.035, 0.02), redEye, s * 0.07, 0.01, 0.25, false);
-    eye.rotation.z = s * 0.3;
-    // cheek guards beside the face plate
-    part(r.head, new THREE.BoxGeometry(0.06, 0.26, 0.12), steel, s * 0.19, -0.08, 0.15);
-    // round ear discs
-    part(r.head, new THREE.CylinderGeometry(0.07, 0.07, 0.04, 8), steelDk, s * 0.24, 0.0, -0.02).rotation.z = Math.PI / 2;
-  }
-  part(r.head, new THREE.CylinderGeometry(0.18, 0.24, 0.1, 8), charDk, 0, -0.24, 0); // gorget
-
-  // ---- arms: big coat sleeves, dark cuffs, charcoal gauntlets (hands empty) ----
-  r.arms.forEach((a, i) => {
-    const s = i ? 1 : -1;
-    a.children[0].material = coat;
-    part(a, new THREE.BoxGeometry(0.26, 0.2, 0.26), coat, s * 0.03, -0.02, 0); // shoulder bulk
-    part(a, new THREE.BoxGeometry(0.2, 0.3, 0.2), coat, 0, -0.28, 0);          // sleeve
-    part(a, new THREE.BoxGeometry(0.21, 0.07, 0.21), coatDk, 0, -0.44, 0);    // cuff
-    part(a, new THREE.BoxGeometry(0.17, 0.17, 0.17), charDk, 0, -0.56, 0.01); // gauntlet
-  });
-
-  // ---- legs: charcoal plate with knee guards and heavy boots ----
-  r.legs.forEach((l) => {
-    l.children[0].material = char;
-    part(l, new THREE.BoxGeometry(0.19, 0.13, 0.12), charDk, 0, -0.42, 0.08).rotation.x = 0.2;
-    part(l, new THREE.BoxGeometry(0.21, 0.24, 0.24), charDk, 0, -0.6, 0.03);
-    part(l, new THREE.BoxGeometry(0.22, 0.08, 0.3), charDk, 0, -0.7, 0.06); // boot toe
-  });
-
-  // ---- steel staff slung diagonally across his back ----
-  const staff = new THREE.Group();
-  r.torso.add(staff);
-  staff.position.set(0, 0.3, -0.32); // behind the coat (front is +z)
-  staff.rotation.z = -0.7;           // top end over his left shoulder (viewer's right)
-
-  part(staff, new THREE.CylinderGeometry(0.035, 0.035, 1.6, 6), steel, 0, 0, 0); // shaft
-  for (const y of [-0.8, 0.8]) part(staff, new THREE.CylinderGeometry(0.045, 0.045, 0.14, 6), steelDk, 0, y, 0); // end caps
-  for (const y of [-0.42, 0.42]) part(staff, new THREE.CylinderGeometry(0.044, 0.044, 0.1, 6), leather, 0, y, 0); // grip wraps
-
-  // cord dangling from the upper wrap, counter-rotated so it hangs straight down
-  const cord = new THREE.Group();
-  staff.add(cord);
-  cord.position.set(0, 0.42, 0.02);
-  cord.rotation.z = 0.7;
-  part(cord, new THREE.BoxGeometry(0.015, 0.22, 0.015), leather, 0.02, -0.11, 0);
-  part(cord, new THREE.BoxGeometry(0.03, 0.05, 0.03), steelDk, 0.02, -0.24, 0); // metal tip
-
-  // ---- four small purple suns orbiting him ----
-  const orbit = new THREE.Group();
-  r.root.add(orbit); // on the root, so the torso scale and walk animation don't affect it
-
-  const glowMat = (color, opacity) => new THREE.MeshBasicMaterial({
-    color, transparent: true, opacity,
-    blending: THREE.AdditiveBlending, depthWrite: false,
-  });
-  const coreMat = new THREE.MeshBasicMaterial({ color: 0xf2d8ff }); // white-hot center
-  const innerMat = glowMat(0xc070ff, 0.55);  // bright violet glow
-  const outerMat = glowMat(0x7a3cff, 0.2);   // wide soft halo
-  const rayMat = glowMat(0xd090ff, 0.45);    // light rays
-
-  const SUN_COUNT = 4;
-  const ORBIT_RADIUS = 0.8;   // distance from his body
-  const ORBIT_HEIGHT = 0.95;  // around chest height
-  const ORBIT_SPEED = 0.6;    // radians per second
-  const suns = [];
-
-  for (let k = 0; k < SUN_COUNT; k++) {
-    const sun = new THREE.Group();
-    orbit.add(sun);
-
-    const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.06, 1), coreMat);
-    const inner = new THREE.Mesh(new THREE.IcosahedronGeometry(0.1, 1), innerMat);
-    const outer = new THREE.Mesh(new THREE.IcosahedronGeometry(0.17, 1), outerMat);
-    sun.add(core, inner, outer);
-
-    // rays: crossed thin spikes that spin around the core
-    const rays = new THREE.Group();
-    sun.add(rays);
-    for (let j = 0; j < 4; j++) {
-      const ray = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.018, 0.018), rayMat);
-      ray.rotation.z = (j / 4) * Math.PI;
-      rays.add(ray);
-    }
-
-    [core, inner, outer, ...rays.children].forEach((m) => (m.frustumCulled = false));
-    suns.push({ sun, inner, outer, rays, angle: (k / SUN_COUNT) * TAU, phase: k * 1.7 });
-  }
-
-  // animates itself every frame it's drawn, so you don't need to touch your game loop
-  suns[0].sun.children[0].onBeforeRender = () => {
-    const t = performance.now() / 1000;
-    for (const s of suns) {
-      const a = s.angle + t * ORBIT_SPEED;
-      s.sun.position.set(
-        Math.cos(a) * ORBIT_RADIUS,
-        ORBIT_HEIGHT + Math.sin(a) * 0.18 + Math.sin(t * 1.3 + s.phase) * 0.05, // tilted ring + bob
-        Math.sin(a) * ORBIT_RADIUS
-      );
-      const pulse = 1 + 0.12 * Math.sin(t * 3 + s.phase);
-      s.inner.scale.setScalar(pulse);
-      s.outer.scale.setScalar(1 + 0.2 * Math.sin(t * 2.2 + s.phase));
-      s.rays.rotation.set(t * 0.8, t * 1.4 + s.phase, t * 1.1); // rays spin in 3D
-      s.rays.scale.setScalar(0.85 + 0.25 * Math.sin(t * 4 + s.phase));
-    }
-  };
-
-  hipLantern(r);
-  return r;
-}
 // ---------------- the beach (upper right) ----------------
 function buildBeach({ scene, b, addCol, updaters, interactables, rand }) {
   // water: a rippling disc under the sand; the terrain hides everything but the pool
@@ -842,96 +570,8 @@ function buildBeach({ scene, b, addCol, updaters, interactables, rand }) {
 
 // Nibbles, a chubby little shark: two minutes on the sand, then two minutes cruising the water, and round again.
 function buildShark({ scene, updaters, interactables, towel }) {
-  const root = new THREE.Group();
-  const core = new THREE.Group();
-  root.add(core);
+  const { root, core, head, tail, legs, STAND_Y } = makeShark();
   scene.add(root);
-  const grey = lam(0x7f93a3);
-  const greyDk = lam(0x5d6f80);
-  const cream = lam(0xe6dfc8);
-  const eyeMat = basic(0x0c0a10);
-  const shine = basic(0xffffff);
-  const mouthMat = basic(0x5a1a26);
-  const toothMat = basic(0xf6f2e8);
-  // built standing: head to +Z, tail to -Z, core origin at the middle of the body
-
-  // ---- body and belly ----
-  part(core, new THREE.SphereGeometry(1, 10, 8), grey).scale.set(0.27, 0.25, 0.36);
-  part(core, new THREE.SphereGeometry(1, 8, 6), cream, 0, -0.08, 0.04).scale.set(0.22, 0.19, 0.3);
-
-  // gills: three slits on each side
-  for (const s of [-1, 1]) {
-    for (let i = 0; i < 3; i++) {
-      const g = part(core, new THREE.BoxGeometry(0.012, 0.12, 0.025), greyDk, s * 0.25, 0.0, 0.12 - i * 0.045);
-      g.rotation.y = s * 0.3;
-    }
-  }
-
-  // ---- head: big round face, cream jaw, toothy smile, shiny eyes ----
-  const head = new THREE.Group();
-  head.position.set(0, 0.04, 0.26);
-  core.add(head);
-  part(head, new THREE.SphereGeometry(0.23, 10, 8), grey).scale.set(1.05, 0.9, 0.9);
-  part(head, new THREE.SphereGeometry(0.19, 9, 7), cream, 0, -0.08, 0.07).scale.set(1.05, 0.65, 0.85);
-
-  // smile: short dark segments following the curve of the jaw, rising at the corners, with teeth
-  for (let i = -2; i <= 2; i++) {
-    const x = i * 0.042;
-    const y = -0.05 + i * i * 0.007;
-    const zz = 0.07 + 0.16 * Math.sqrt(Math.max(0, 1 - (x / 0.2) ** 2 - 0.06)) - 0.004;
-    const seg = part(head, new THREE.BoxGeometry(0.046, 0.04, 0.02), mouthMat, x, y, zz, false);
-    seg.rotation.y = Math.asin(Math.min(1, x / 0.2)) * 0.8;
-    seg.rotation.z = i * 0.12;
-    const top = part(head, new THREE.ConeGeometry(0.012, 0.026, 3), toothMat, x, y + 0.01, zz + 0.008, false);
-    top.rotation.x = Math.PI; // upper teeth point down
-    if (i !== 0) part(head, new THREE.ConeGeometry(0.01, 0.02, 3), toothMat, x, y - 0.014, zz + 0.008, false); // lower teeth
-  }
-  for (const s of [-1, 1]) {
-    // big glossy eyes with a white highlight
-    part(head, new THREE.SphereGeometry(0.055, 8, 6), eyeMat, s * 0.14, 0.04, 0.15, false);
-    part(head, new THREE.SphereGeometry(0.015, 5, 4), shine, s * 0.14 + 0.012, 0.065, 0.195, false);
-    // nostrils
-    part(head, new THREE.BoxGeometry(0.02, 0.008, 0.01), greyDk, s * 0.045, 0.0, 0.21, false);
-  }
-
-  // ---- fins ----
-  const dorsal = part(core, new THREE.ConeGeometry(0.13, 0.34, 4), grey, 0, 0.32, -0.04);
-  dorsal.scale.x = 0.25;
-  dorsal.rotation.x = -0.5; // swept back
-  const dorsal2 = part(core, new THREE.ConeGeometry(0.05, 0.12, 4), grey, 0, 0.21, -0.3);
-  dorsal2.scale.x = 0.25;
-  dorsal2.rotation.x = -0.5;
-  for (const s of [-1, 1]) {
-    // pectoral fins sticking out, down and back
-    const pf = part(core, new THREE.ConeGeometry(0.07, 0.24, 4), grey, s * 0.27, -0.07, 0.06);
-    pf.scale.x = 0.3;
-    pf.rotation.set(0, s * 0.5, s * -(Math.PI / 2 + 0.4));
-  }
-
-  // ---- tail: tapering stock and a two-lobed fin, on a pivot so it can wag ----
-  const tail = new THREE.Group();
-  tail.position.set(0, 0.02, -0.28);
-  core.add(tail);
-  part(tail, new THREE.ConeGeometry(0.13, 0.34, 6), grey, 0, 0, -0.14).rotation.x = -Math.PI / 2;
-  const upper = part(tail, new THREE.ConeGeometry(0.07, 0.3, 4), grey, 0, 0.1, -0.32);
-  upper.scale.x = 0.25;
-  upper.rotation.x = -0.6; // up and back
-  const lower = part(tail, new THREE.ConeGeometry(0.06, 0.2, 4), cream, 0, -0.07, -0.3);
-  lower.scale.x = 0.25;
-  lower.rotation.x = Math.PI + 0.6; // down and back
-
-  // ---- four stubby legs with little toes, pivoted at the hip ----
-  const legs = [];
-  for (const [s, lz] of [[-1, 0.15], [1, 0.15], [-1, -0.15], [1, -0.15]]) {
-    const g = new THREE.Group();
-    g.position.set(s * 0.14, -0.15, lz);
-    core.add(g);
-    part(g, new THREE.CylinderGeometry(0.065, 0.055, 0.16, 6), grey, 0, -0.08, 0);
-    part(g, new THREE.BoxGeometry(0.12, 0.05, 0.14), greyDk, 0, -0.17, 0.02); // foot
-    for (const k of [-1, 0, 1]) part(g, new THREE.BoxGeometry(0.025, 0.03, 0.03), greyDk, k * 0.035, -0.18, 0.1); // toes
-    legs.push(g);
-  }
-  const STAND_Y = 0.35; // feet on the ground
 
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.4, 12), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2;
@@ -957,7 +597,7 @@ function buildShark({ scene, updaters, interactables, towel }) {
     r: 2.0,
     y: 1.3,
     label: 'Say hello to Nibbles',
-    bust: { obj: root, frame: 1, fit: true },
+    bust: bustFor('nibbles', root),
     talk: () =>
       inWater
         ? {
@@ -1170,12 +810,6 @@ const potLines = cycler(
 // small helpers for limbs drawn between two points (a unit cylinder, aimed and stretched each frame)
 const _UP = new THREE.Vector3(0, 1, 0);
 const _dv = new THREE.Vector3();
-function limb(parent, r1, r2, m) {
-  const o = new THREE.Mesh(new THREE.CylinderGeometry(r2, r1, 1, 5).translate(0, 0.5, 0), m);
-  o.castShadow = true;
-  parent.add(o);
-  return o;
-}
 function aim(o, a, b) {
   _dv.subVectors(b, a);
   const len = _dv.length();
@@ -1187,113 +821,10 @@ function aim(o, a, b) {
 // Tank: a huge low-poly teal-blue creature sitting down,
 // wearing a blue sleep mask with red eye-patches, fast asleep.
 function buildTank({ scene, addCol, updaters, interactables, pos }) {
-  const root = new THREE.Group();
+  const { root, body, head } = makeTank();
   root.position.set(pos.x, 0, pos.z);
   root.rotation.y = faceScreen(-0.2, -1);
   scene.add(root);
-
-  const teal = lam(0x1f5363);
-  const cream = lam(0xe5d3b3);
-  const padBrown = lam(0x8c6244);
-  const clawMat = lam(0xf2efe9);
-  const maskBlue = lam(0x3b4885);
-  const maskRed = lam(0xa83232);
-  const dark = basic(0x14120c);
-
-  // ---- torso: big, round, low-poly sitting body + cream belly ----
-  const body = new THREE.Group();
-  body.position.y = 1.05;
-  root.add(body);
-
-  const torso = part(body, new THREE.IcosahedronGeometry(1.15, 1), teal);
-  torso.scale.set(1.05, 0.95, 0.95);
-
-  const belly = part(body, new THREE.IcosahedronGeometry(0.95, 1), cream, 0, -0.05, 0.34);
-  belly.scale.set(0.92, 0.88, 0.72);
-
-  // ---- head: tucked into the shoulders with pointed ears & tiny fangs ----
-  const head = new THREE.Group();
-  head.position.set(0, 1.15, 0.12);
-  body.add(head);
-
-  const cranium = part(head, new THREE.IcosahedronGeometry(0.68, 1), teal);
-  cranium.scale.set(1.08, 0.92, 0.95);
-
-  const face = part(head, new THREE.IcosahedronGeometry(0.56, 1), cream, 0, -0.1, 0.24);
-  face.scale.set(1.02, 0.8, 0.78);
-
-  // pointed ears
-  for (const s of [-1, 1]) {
-    const ear = part(head, new THREE.ConeGeometry(0.22, 0.42, 4), teal, s * 0.42, 0.52, -0.02);
-    ear.rotation.z = -s * 0.35;
-    ear.rotation.y = s * 0.4;
-  }
-
-  // flat mouth & two tiny upward fangs
-  part(head, new THREE.BoxGeometry(0.32, 0.018, 0.02), dark, 0, -0.22, 0.68, false);
-  for (const s of [-1, 1]) {
-    part(head, new THREE.ConeGeometry(0.025, 0.06, 4), clawMat, s * 0.11, -0.19, 0.67, false);
-  }
-
-  // ---- sleep mask: blue visor, strap around the head, and red eye-patches ----
-  const mask = new THREE.Group();
-  mask.position.set(0, 0.08, 0.18);
-  head.add(mask);
-
-  const visor = part(mask, new THREE.BoxGeometry(0.92, 0.28, 0.24), maskBlue, 0, 0, 0.38);
-  visor.scale.set(1, 1, 0.8);
-  // strap wrapping around the back of the head
-  part(mask, new THREE.CylinderGeometry(0.66, 0.66, 0.09, 12, 1, true), maskBlue, 0, 0.02, -0.18);
-
-  for (const s of [-1, 1]) {
-    const patch = part(mask, new THREE.BoxGeometry(0.22, 0.1, 0.08), maskRed, s * 0.23, 0.01, 0.48);
-    patch.rotation.y = s * 0.15;
-  }
-
-  // ---- arms: resting on the sides of his belly, with small white claws ----
-  for (const s of [-1, 1]) {
-    const arm = new THREE.Group();
-    arm.position.set(s * 0.95, 0.25, 0.25);
-    arm.rotation.set(0.45, s * 0.25, s * 0.55);
-    body.add(arm);
-
-    const limb = part(arm, new THREE.IcosahedronGeometry(0.42, 1), teal);
-    limb.scale.set(0.75, 1.35, 0.8);
-
-    for (const k of [-1, 0, 1]) {
-      const claw = part(arm, new THREE.ConeGeometry(0.035, 0.11, 4), clawMat, k * 0.1, -0.55, 0.15 + Math.abs(k) * -0.02);
-      claw.rotation.x = Math.PI - 0.3;
-    }
-  }
-
-  // ---- feet: big round soles facing forward with brown pads & 3 claws each ----
-  for (const s of [-1, 1]) {
-    const foot = new THREE.Group();
-    foot.position.set(s * 0.82, 0.42, 0.85);
-    foot.rotation.set(-0.2, s * 0.35, 0);
-    root.add(foot);
-
-    const sole = part(foot, new THREE.IcosahedronGeometry(0.46, 1), cream);
-    sole.scale.set(1, 1.05, 0.55);
-
-    const pad = part(foot, new THREE.CylinderGeometry(0.22, 0.22, 0.04, 10), padBrown, 0, -0.05, 0.24);
-    pad.rotation.x = Math.PI / 2;
-
-    for (const k of [-1, 0, 1]) {
-      const claw = part(foot, new THREE.ConeGeometry(0.055, 0.16, 4), clawMat, k * 0.16, 0.44, 0.05);
-      claw.rotation.x = 0.2;
-      claw.rotation.z = -k * 0.2;
-    }
-  }
-
-  // ground shadow
-  const shadow = new THREE.Mesh(
-    new THREE.CircleGeometry(1.55, 20),
-    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }),
-  );
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.03;
-  root.add(shadow);
 
   // floating Zs above his head
   root.updateMatrixWorld(true);
@@ -1327,7 +858,7 @@ function buildTank({ scene, addCol, updaters, interactables, pos }) {
     r: 2.7,
     y: 2.4,
     label: 'Look at Tank',
-    bust: { obj: root, frame: 0.85 },
+    bust: bustFor('tank', root),
     talk: () => ({ name: 'Tank', title: 'Professionally asleep', lines: tankLines() }),
   });
 }
@@ -1606,97 +1137,8 @@ function buildGuardian({ scene, addCol, updaters, interactables }) {
   const P0 = at(A.sx - 2.25, A.sy + 0.1);
   const P1 = at(A.sx - 1.15, A.sy + 0.1);
   const LOOK = at(A.sx - 0.8, A.sy - A.hy - 2); // out over the ruins, towards whoever is watching
-  const SCALE = 1.2;
-
-  const red = lam(0xd62839);
-  const blue = lam(0x23438e);
-  const gunmetal = lam(0x4a4d52);
-  const darkMetal = lam(0x282a2e);
-  const RED_EYE = new THREE.Color(0xff2a2a);
-  const AMBER = new THREE.Color(0xffa030);
-
-  const bot = new THREE.Group();
-  bot.scale.setScalar(SCALE);
+  const { red, RED_EYE, AMBER, bot, BODY_Y, body, eyeMat, mand, eyeLight, beam, beamMesh, BASE, legs } = makeSpiderBot();
   scene.add(bot);
-  const BODY_Y = 0.62;
-  const body = new THREE.Group();
-  body.position.y = BODY_Y;
-  bot.add(body);
-
-  // abdomen: segmented red drum with dark metal bands and small dorsal spikes
-  const abd = part(body, new THREE.CylinderGeometry(0.32, 0.38, 0.48, 8), red, 0, 0.08, -0.42);
-  abd.rotation.x = Math.PI / 2 - 0.25;
-  part(body, new THREE.TorusGeometry(0.36, 0.03, 4, 8), darkMetal, 0, 0.12, -0.3).rotation.x = -0.25;
-  part(body, new THREE.TorusGeometry(0.32, 0.028, 4, 8), darkMetal, 0, 0.02, -0.56).rotation.x = -0.25;
-  for (const s of [-1, 1]) {
-    part(body, new THREE.ConeGeometry(0.032, 0.12, 4), gunmetal, s * 0.13, 0.36, -0.34).rotation.x = -0.3;
-    part(body, new THREE.ConeGeometry(0.028, 0.1, 4), gunmetal, s * 0.11, 0.32, -0.48).rotation.x = -0.35;
-  }
-
-  // head / thorax: angular blue armor with a gunmetal top plate
-  part(body, new THREE.CylinderGeometry(0.24, 0.28, 0.34, 6), blue, 0, 0.02, 0.12).rotation.x = Math.PI / 2;
-  part(body, new THREE.BoxGeometry(0.2, 0.06, 0.36), gunmetal, 0, 0.18, 0.12);
-
-  // central glowing red eye + two smaller side eyes on each cheek
-  const eyeMat = basic(0xff2a2a);
-  part(body, new THREE.CylinderGeometry(0.075, 0.075, 0.05, 10), gunmetal, 0, 0.02, 0.34).rotation.x = Math.PI / 2;
-  part(body, new THREE.CircleGeometry(0.055, 10), eyeMat, 0, 0.02, 0.37, false);
-  for (const s of [-1, 1]) {
-    for (let k = 0; k < 2; k++) {
-      part(body, new THREE.CylinderGeometry(0.032, 0.032, 0.04, 8), gunmetal, s * (0.14 + k * 0.07), 0.04 + k * 0.02, 0.31 - k * 0.05).rotation.x = Math.PI / 2;
-      part(body, new THREE.SphereGeometry(0.022, 6, 4), eyeMat, s * (0.14 + k * 0.07), 0.04 + k * 0.02, 0.33 - k * 0.05, false);
-    }
-  }
-
-  // sharp gunmetal mandibles with red collars
-  const mand = [-1, 1].map((s) => {
-    const pv = new THREE.Group();
-    pv.position.set(s * 0.1, -0.09, 0.32);
-    body.add(pv);
-    part(pv, new THREE.CylinderGeometry(0.028, 0.028, 0.05, 6), red, 0, -0.02, 0.03).rotation.x = Math.PI / 2 + 0.5;
-    part(pv, new THREE.ConeGeometry(0.026, 0.22, 4), gunmetal, 0, -0.07, 0.1).rotation.x = Math.PI / 2 + 0.6;
-    return pv;
-  });
-
-  const eyeLight = new THREE.PointLight(0xff2a2a, 2.2, 4, 2);
-  eyeLight.position.set(0, 0.03, 0.52);
-  body.add(eyeLight);
-
-  // scanning beam
-  const beam = new THREE.Group();
-  beam.position.set(0, 0.02, 0.38);
-  body.add(beam);
-  const beamMesh = new THREE.Mesh(
-    new THREE.ConeGeometry(0.3, 1.6, 10, 1, true).translate(0, -0.8, 0),
-    new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
-  );
-  beam.add(beamMesh);
-
-  // eight angular legs: gunmetal hip, red femur, gear-disc knee, tapering blue tibia
-  const BASE = [
-    [0.86, 0.74],
-    [1.02, 0.28],
-    [1.02, -0.22],
-    [0.86, -0.68],
-  ];
-  const legs = [];
-  for (let i = 0; i < 4; i++)
-    for (const s of [-1, 1]) {
-      part(body, new THREE.SphereGeometry(0.055, 6, 4), gunmetal, s * 0.22, -0.02, 0.24 - i * 0.13);
-      legs.push({
-        i,
-        s,
-        group: (i + (s > 0 ? 1 : 0)) % 2,
-        femur: limb(bot, 0.05, 0.042, red),
-        tibia: limb(bot, 0.042, 0.012, blue),
-        knee: part(bot, new THREE.CylinderGeometry(0.065, 0.065, 0.06, 10), darkMetal),
-      });
-    }
-
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.85, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false }));
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.03;
-  bot.add(shadow);
 
   const col = { x: P0.x, z: P0.z, r: 0.7 };
   addCol([col]);
@@ -1707,7 +1149,7 @@ function buildGuardian({ scene, addCol, updaters, interactables }) {
     r: 2.4,
     y: 1.9,
     label: 'Face the old guardian',
-    bust: { obj: bot, frame: 1 },
+    bust: bustFor('spiderBot', bot),
     talk: () => ({ name: 'The Guardian', title: 'Mechanical arachnid', lines: guardianLines() }),
   };
   interactables.push(it);
@@ -1831,60 +1273,12 @@ const clawLines = cycler(
   1,
 );
 
-// ---------------- the hearth (centre): Akhilesh and his cats ----------------
-function makeCat({ fur, white = null, stripe = null, loaf = false }) {
-  const g = new THREE.Group();
-  const F = lam(fur);
-  const W = white ? lam(white) : F;
-  const eye = basic(0xc8e060);
-  const head = new THREE.Group();
-  g.add(head);
-  let body;
-  if (!loaf) {
-    body = part(g, new THREE.SphereGeometry(1, 9, 7), F, 0, 0.2, 0);
-    body.scale.set(0.15, 0.21, 0.17);
-    part(g, new THREE.SphereGeometry(1, 9, 7), F, 0, 0.1, -0.04).scale.set(0.17, 0.12, 0.19);
-    part(g, new THREE.SphereGeometry(1, 7, 5), W, 0, 0.25, 0.1).scale.set(0.09, 0.13, 0.08);
-    for (const s of [-1, 1]) {
-      part(g, new THREE.CylinderGeometry(0.03, 0.03, 0.18, 5), F, s * 0.06, 0.1, 0.11);
-      part(g, new THREE.SphereGeometry(0.035, 6, 4), W, s * 0.06, 0.02, 0.13);
-    }
-    head.position.set(0, 0.47, 0.05);
-  } else {
-    body = part(g, new THREE.SphereGeometry(1, 9, 7), F, 0, 0.12, 0);
-    body.scale.set(0.16, 0.12, 0.25);
-    head.position.set(0, 0.17, 0.22);
-  }
-  part(head, new THREE.SphereGeometry(0.115, 9, 7), F).scale.set(1.05, 0.95, 1);
-  part(head, new THREE.SphereGeometry(0.055, 7, 5), W, 0, -0.035, 0.09).scale.set(1.2, 0.8, 0.8);
-  part(head, new THREE.BoxGeometry(0.025, 0.018, 0.015), lam(0xd88a90), 0, -0.01, 0.13, false);
-  for (const s of [-1, 1]) {
-    const ear = part(head, new THREE.ConeGeometry(0.045, 0.09, 4), F, s * 0.065, 0.1, -0.01);
-    ear.rotation.z = -s * 0.3;
-    if (loaf) part(head, new THREE.BoxGeometry(0.035, 0.008, 0.01), basic(0x1a1008), s * 0.042, 0.01, 0.105, false);
-    else part(head, new THREE.BoxGeometry(0.03, 0.022, 0.01), eye, s * 0.042, 0.015, 0.105, false);
-  }
-  if (stripe)
-    for (let i = 0; i < 3; i++) {
-      const st = part(g, new THREE.BoxGeometry(loaf ? 0.2 : 0.24, 0.015, 0.035), lam(stripe), 0, loaf ? 0.238 : 0.38 - i * 0.07, loaf ? -0.1 + i * 0.09 : -0.08);
-      if (!loaf) st.scale.x = 1 - i * 0.12;
-    }
-  // the tail curls round the body
-  const tail = new THREE.Group();
-  g.add(tail);
-  const n = 7;
-  for (let i = 0; i < n; i++) {
-    const a = -Math.PI / 2 - 0.2 + (i / (n - 1)) * (loaf ? 2.4 : 2.0);
-    const rr = loaf ? 0.22 : 0.2;
-    part(tail, new THREE.SphereGeometry(0.036 - i * 0.002, 6, 4), i > n - 3 && white && !loaf ? W : F, Math.cos(a) * rr, 0.04 + (loaf ? 0.04 : i * 0.01), Math.sin(a) * rr);
-  }
-  return { g, head, body, tail };
-}
 
+// ---------------- the hearth (centre): Akhilesh and his cats ----------------
 function buildHearth({ scene, b, addCol, updaters, interactables }) {
   // Akhilesh, in the same grey as Autumn, sitting on his log by the fire
   const seat = at(2.2, -0.7);
-  const akh = buildAdventurer({ cloak: 0x707076, trim: 0xd0d4da, leather: 0x4a4a50, boots: 0x26262a, pack: false, lantern: false, eyes: 0xffa040 });
+  const akh = buildAdventurer(LOOKS.akhilesh);
   akh.root.position.set(seat.x, -0.33, seat.z);
   akh.root.rotation.y = faceScreen(-2.2, 0.7);
   akh.legs.forEach((l) => (l.rotation.x = -1.05));
@@ -1916,7 +1310,7 @@ function buildHearth({ scene, b, addCol, updaters, interactables }) {
   scene.add(org.g);
 
   const away = () => ['forge', 'academy', 'dungeons', 'hall'].every(trialCleared) && !trialCleared('gate');
-  const it = { id: 'npc', x: seat.x, z: seat.z, r: 2.2, y: 2.2, label: 'Talk to Akhilesh', bust: { obj: akh.root, face: akh.head } };
+  const it = { id: 'npc', x: seat.x, z: seat.z, r: 2.2, y: 2.2, label: 'Talk to Akhilesh', bust: bustFor('akhilesh', akh) };
   const noteIt = {
     id: 'talk:akhnote',
     x: seat.x,
@@ -1940,7 +1334,7 @@ function buildHearth({ scene, b, addCol, updaters, interactables }) {
       r: 1.3,
       y: 1.0,
       label: 'Pet the tuxedo cat',
-      bust: { obj: tux.g, frame: 1, focus: [0, 0, 0.15] },
+      bust: bustFor('tuxCat', tux),
       talk: () => ({ name: 'The tuxedo cat', title: 'Dressed for a formal occasion, always', lines: tuxLines() }),
     },
     {
@@ -1950,7 +1344,7 @@ function buildHearth({ scene, b, addCol, updaters, interactables }) {
       r: 1.3,
       y: 1.1,
       label: 'Pet the orange cat',
-      bust: { obj: org.g, frame: 1.1, focus: [0, 0, 0.22] },
+      bust: bustFor('orangeCat', org),
       talk: () => ({ name: 'The orange cat', title: 'Asleep, and planning to stay that way', lines: orangeLines() }),
     },
   );

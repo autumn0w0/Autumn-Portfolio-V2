@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { Batch, flatMat, rng, PAL, glowTexture } from './geo.js';
 import { Fire, Ash, textSprite } from './effects.js';
-import { buildAdventurer } from './player.js';
+import { makeArchivist, bustFor } from './characters.js';
 import { profile } from '../content.js';
 
 const ROOM = [-9, -9, 9, 6];
@@ -274,27 +274,9 @@ export function buildAcademy(scene, { quality = 'high' } = {}) {
   // ---------------- the Archivist ----------------
   const AX = -3.4;
   const AZ = 3.2;
-  const arch = buildAdventurer({ cloak: 0x4a3f5a, trim: PAL.gold, leather: 0x3a3048, pack: false, lantern: false, eyes: 0xffe2a8 });
+  const arch = makeArchivist(); // model, beard, spectacles and book: characters.js
   arch.root.position.set(AX, 0, AZ);
   arch.root.rotation.y = Math.PI * 0.35;
-  const beard = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.42, 6), new THREE.MeshLambertMaterial({ color: 0xd8d4cc, flatShading: true }));
-  beard.rotation.x = Math.PI;
-  beard.position.set(0, -0.2, 0.17);
-  arch.head.add(beard);
-  const book = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.06, 0.24), new THREE.MeshLambertMaterial({ color: 0x6e3439 }));
-  book.position.set(0, -0.58, 0.12);
-  arch.arms[0].add(book);
-  // a staff with a small lamp
-  const staff = new THREE.Group();
-  staff.position.set(0, -0.55, 0.05);
-  arch.arms[1].add(staff);
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 1.6, 6), new THREE.MeshLambertMaterial({ color: WOOD_D }));
-  pole.position.y = 0.3;
-  staff.add(pole);
-  const lamp = new THREE.Mesh(new THREE.OctahedronGeometry(0.08), emissive(0xffd08a));
-  lamp.position.y = 1.15;
-  staff.add(lamp);
-  halo(lamp, 0xffc070, 0.9, 0.6);
   root.add(arch.root);
   colliders.push({ x: AX, z: AZ, r: 0.45 });
   updaters.push((dt, t) => {
@@ -305,7 +287,7 @@ export function buildAcademy(scene, { quality = 'high' } = {}) {
     arch.torso.scale.y = 1 + Math.sin(t * 1.6) * 0.01;
   });
   light(AX + 0.5, 2.2, AZ + 0.4, 0xffc070, 5, 6);
-  interactables.push({ id: 'archivist', x: AX + 0.6, z: AZ + 0.3, r: 1.8, y: 2.3, label: 'Speak to the Archivist', bust: arch.root });
+  interactables.push({ id: 'archivist', x: AX + 0.6, z: AZ + 0.3, r: 1.8, y: 2.3, label: 'Speak to the Archivist', bust: bustFor('archivist', arch) });
 
   // ---------------- floating books and candles ----------------
   const flyers = [];

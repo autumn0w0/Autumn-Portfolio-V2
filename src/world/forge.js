@@ -7,7 +7,7 @@ import { Batch, flatMat, rng, PAL, glowTexture } from './geo.js';
 import * as P from './props.js';
 import { Fire } from './effects.js';
 import { makeGear } from './gear.js';
-import { buildAdventurer } from './player.js';
+import { makeSmith, bustFor } from './characters.js';
 import { skills, forgeStations } from '../content.js';
 
 const ROOM = [-10, -7, 10, 7];
@@ -140,18 +140,9 @@ export function buildForge(scene, { quality = 'high' } = {}) {
   root.add(water);
   colliders.push({ x: -2.6, z: AZ + 0.2, r: 0.8 });
 
-  const smith = buildAdventurer({ cloak: 0x5a3a2a, trim: 0x8a6a3a, leather: 0x6a4a32, pack: false, lantern: false, eyes: 0xffb070 });
+  const smith = makeSmith(); // model, apron and hammer: characters.js
   smith.root.position.set(AX + 1.25, 0, AZ);
   smith.root.rotation.y = -Math.PI / 2; // faces the anvil (−x)
-  smith.cloak.visible = false; // an apron instead of a cloak
-  const apron = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.75, 0.05), new THREE.MeshLambertMaterial({ color: 0x3a2a20, flatShading: true }));
-  apron.position.set(0, 0.15, 0.28);
-  smith.torso.add(apron);
-  const hammer = new THREE.Group();
-  hammer.position.set(0, -0.55, 0.05);
-  smith.arms[1].add(hammer);
-  hammer.add(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.45), new THREE.MeshLambertMaterial({ color: WOOD })).translateZ(0.2));
-  hammer.add(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.24), new THREE.MeshLambertMaterial({ color: 0x55535a })).translateZ(0.42));
   root.add(smith.root);
   colliders.push({ x: AX + 1.25, z: AZ, r: 0.5 });
   const sparks = new Sparks(root, AX - 0.05, 1.3, AZ);
@@ -172,7 +163,7 @@ export function buildForge(scene, { quality = 'high' } = {}) {
     sparks.update(dt);
     glowBar.material.color.setRGB(1, 0.5 + Math.sin(t * 3) * 0.1, 0.2);
   });
-  interactables.push({ id: 'smith', x: AX + 1.25, z: AZ + 0.2, r: 2.2, y: 2.3, label: 'Speak to the smith', bust: smith.root });
+  interactables.push({ id: 'smith', x: AX + 1.25, z: AZ + 0.2, r: 2.2, y: 2.3, label: 'Speak to the smith', bust: bustFor('smith', smith) });
 
   // ---------------- pedestals with floating gear ----------------
   // One pedestal per skill, in two rows along the sides of the forge, raised on a stone dais.

@@ -465,3 +465,14 @@ body.talking .hud-br, body.talking .hud-bl, body.talking .hud-bc { opacity: 0; p
 #boss .bar .hp { background: linear-gradient(90deg, #a8301e, #e0604a); transition: transform 0.12s; }
 #boss.enraged .bar .hp { background: linear-gradient(90deg, #d0401e, #ffb050); }
 #boss .bs { margin: 6px 0 0; font: italic 13px var(--serif); color: var(--parch-dim); text-shadow: 0 2px 4px #000; min-height: 1em; }
+
+/* a project still being built (Threadline) */
+.wip-note {
+  display: flex; flex-direction: column; gap: 2px; margin: 0 0 12px; padding: 10px 14px 10px 16px;
+  border: 1px solid rgba(230, 180, 60, 0.45); border-left: 6px solid transparent;
+  border-image: repeating-linear-gradient(-45deg, #e6b43c 0 8px, #1a1714 8px 16px) 0 0 0 6 / 0 0 0 6px;
+  background: rgba(230, 180, 60, 0.08);
+}
+.wip-note b { font: 600 13px var(--display); letter-spacing: 0.12em; text-transform: uppercase; color: #f0c860; }
+.wip-note span { font-size: 14.5px; color: var(--parch); }
+.wip-tag { font: italic 500 12px var(--serif); color: #f0c860; margin-left: 6px; }

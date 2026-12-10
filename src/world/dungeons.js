@@ -1,4 +1,7 @@
-// The Forgotten Dungeons (PRD 4.4): an entry hall and one chamber per project.
+// The Forgotten Dungeons (PRD 4.4): one chamber per project. The stairs from the camp
+// lead down a short hallway (with the chamber index) into the entry hall, which is now a
+// building site: the project being built right now, Threadline. Its doors lead on to the
+// other chambers.
 // The whole dungeon is built in screen-aligned local coordinates (x to the right,
 // z down the screen) inside a group turned 45°, so every corridor runs straight
 // up, down, left or right and the arrow keys lead through the doorways.
@@ -17,7 +20,7 @@ const WALL = [0x4b4844, 0x423f3b, 0x55514b];
 
 // Rects are [x0, z0, x1, z1].
 const ROOMS = {
-  hall: [-5, -5, 5, 5],
+  threadline: [-5, -5, 5, 5], // the entry hall, under construction: Threadline's building site
   rala: [-18.5, -4.5, -9.5, 4.5],
   pulseboard: [-4.5, -18.5, 4.5, -9.5],
   pneumonia: [-18.5, -18.5, -9.5, -9.5],
@@ -26,7 +29,11 @@ const ROOMS = {
   deepfake: [-4.5, -32.5, 4.5, -23.5],
   kravings: [-18.5, -32.5, -9.5, -23.5],
 };
+const STAIRS_Z = 13.5; // the foot of the stairs up to the camp, at the bottom of the hallway
+const HALL_W = 2.3; // half the hallway's width: wider than the passages between chambers
+const HALLWAY = [-HALL_W, 5, HALL_W, STAIRS_Z];
 const CORRIDORS = [
+  { r: HALLWAY, axis: 'z' }, // the hallway: stairs → the entry hall
   { r: [-9.5, -1.2, -5, 1.2], axis: 'x' }, // hall → rala
   { r: [-1.2, -9.5, 1.2, -5], axis: 'z' }, // hall → pulseboard
   { r: [-15.2, -9.5, -12.8, -4.5], axis: 'z' }, // rala → pneumonia
@@ -58,7 +65,7 @@ export function buildDungeons(scene, { quality = 'high' } = {}) {
   scene.add(new THREE.HemisphereLight(0x55608a, 0x2a2018, 2.1));
   // cold light falling down the stairs from the world above, and a warm glow in the hall
   const daylight = new THREE.PointLight(0xa9b8dc, 16, 12, 1.4);
-  daylight.position.set(0, 3.2, 6.2);
+  daylight.position.set(0, 3.2, STAIRS_Z + 0.4); // at the top of the stairs
   root.add(daylight);
   const hallGlow = new THREE.PointLight(0xc6a15b, 9, 12, 1.5);
   hallGlow.position.set(0, 2.6, 0);
@@ -125,7 +132,6 @@ export function buildDungeons(scene, { quality = 'high' } = {}) {
     wallLine('x', r[1] - 0.27, r[0], r[2], TALL, openingsOn('x', r[1], r)); // far
     wallLine('z', r[0] - 0.27, r[1], r[3], TALL, openingsOn('z', r[0], r)); // side
     const bottomOpen = openingsOn('x', r[3], r);
-    if (r === ROOMS.hall) bottomOpen.push([-1.3, 1.3]); // the stairs
     wallLine('x', r[3] + 0.27, r[0], r[2], LOW, bottomOpen); // near
     wallLine('z', r[2] + 0.27, r[1], r[3], TALL, openingsOn('z', r[2], r)); // side
     // corner pillars
@@ -156,25 +162,40 @@ export function buildDungeons(scene, { quality = 'high' } = {}) {
     updaters.push((dt) => f.update(dt));
   };
 
-  // ---------------- entry hall ----------------
-  const H = ROOMS.hall;
-  // stairs rising out of the bottom of the hall, back towards the camp
+  // ---------------- the stairs and the hallway ----------------
+  // stairs rising out of the bottom of the hallway, back towards the camp
   for (let i = 0; i < 6; i++) {
     const h = 0.22 + i * 0.3;
-    b.add(new THREE.BoxGeometry(2.4, h, 0.6), WALL[i % 3], { pos: [0, h / 2, 4.4 + i * 0.55], grad: 0.3 });
+    b.add(new THREE.BoxGeometry(2.4, h, 0.6), WALL[i % 3], { pos: [0, h / 2, STAIRS_Z - 0.6 + i * 0.55], grad: 0.3 });
   }
-  for (const s of [-1, 1]) b.add(new THREE.BoxGeometry(0.4, 2.0, 3.6), WALL[0], { pos: [s * 1.45, 1.0, 6.0], grad: 0.4 });
-  interactables.push({ id: 'exit:camp', x: 0, z: 3.4, r: 1.6, y: 2.2, label: 'Climb back to the Ashen Camp' });
+  for (const s of [-1, 1]) b.add(new THREE.BoxGeometry(0.4, 2.0, 3.6), WALL[0], { pos: [s * 1.45, 1.0, STAIRS_Z + 1.0], grad: 0.4 });
+  // the hallway is wider than the stairs: close its bottom corners either side of them
+  for (const s of [-1, 1]) {
+    for (let x = 1.75; x < HALL_W + 0.3; x += 0.8) block(s * x, STAIRS_Z + 0.27, 0.82, 0.55, LOW + 0.35, WALL[1]);
+    colliders.push({ x: s * (HALL_W - 0.35), z: STAIRS_Z - 0.1, r: 0.55 }, { x: s * 1.75, z: STAIRS_Z + 0.1, r: 0.45 });
+  }
+  interactables.push({ id: 'exit:camp', x: 0, z: STAIRS_Z - 1.0, r: 1.6, y: 2.2, label: 'Climb back to the Ashen Camp' });
+  // torches along the walls, and a little fallen stone
+  torch(HALL_W - 0.05, STAIRS_Z - 3.0, -1, 0);
+  torch(HALL_W - 0.05, STAIRS_Z - 6.6, -1, 0);
+  torch(-HALL_W + 0.05, STAIRS_Z - 6.6, 1, 0);
+  P.rock(b, HALL_W - 0.5, STAIRS_Z - 1.6, 0.2, rand, 0x46423d);
+  P.rock(b, -HALL_W + 0.45, STAIRS_Z - 7.6, 0.18, rand, 0x46423d);
 
-  // the chamber index: a standing tablet in the far corner
-  const tab = { x: -2.6, z: -4.1 };
-  b.add(new THREE.BoxGeometry(1.6, 2.1, 0.32), 0x5a554e, { pos: [tab.x, 1.05, tab.z], grad: 0.4 });
-  b.add(new THREE.BoxGeometry(2.0, 0.3, 0.7), WALL[0], { pos: [tab.x, 0.15, tab.z] });
-  const runes = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.5), new THREE.MeshBasicMaterial({ map: tabletTexture(), transparent: true, toneMapped: false }));
-  runes.position.set(tab.x, 1.1, tab.z + 0.17);
+  // the chamber index: a standing tablet in a nook of the hallway's left wall, turned to
+  // face whoever comes down the stairs, well clear of the path
+  const tab = { x: -HALL_W + 0.55, z: STAIRS_Z - 3.9, ry: 0.6 };
+  b.add(new THREE.BoxGeometry(1.15, 1.75, 0.26), 0x5a554e, { pos: [tab.x, 0.95, tab.z], rot: [0, tab.ry, 0], grad: 0.4 });
+  b.add(new THREE.BoxGeometry(1.35, 0.26, 0.5), WALL[0], { pos: [tab.x, 0.13, tab.z], rot: [0, tab.ry, 0] });
+  const runes = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.15), new THREE.MeshBasicMaterial({ map: tabletTexture(), transparent: true, toneMapped: false }));
+  runes.position.set(tab.x + Math.sin(tab.ry) * 0.14, 1.0, tab.z + Math.cos(tab.ry) * 0.14);
+  runes.rotation.y = tab.ry;
   root.add(runes);
-  addCol([{ x: tab.x, z: tab.z, r: 0.9 }]);
-  interactables.push({ id: 'index', x: tab.x, z: tab.z, r: 2.7, y: 2.7, label: 'Read the chamber index' });
+  addCol([{ x: tab.x - 0.1, z: tab.z, r: 0.5 }]);
+  interactables.push({ id: 'index', x: tab.x + 0.6, z: tab.z + 0.5, r: 1.7, y: 2.3, label: 'Read the chamber index' });
+
+  // ---------------- entry hall: Threadline's building site ----------------
+  const H = ROOMS.threadline;
 
   // a faint rune circle in the middle of the hall
   const circle = new THREE.Mesh(
@@ -192,10 +213,6 @@ export function buildDungeons(scene, { quality = 'high' } = {}) {
   torch(H[0] + 0.05, 2.8, 1, 0);
   torch(H[2] - 0.05, 2.8, -1, 0);
   torch(2.8, H[1] + 0.05, 0, 1);
-  addCol(P.barrel(b, 3.9, -3.9));
-  addCol(P.crate(b, 3.9, -2.7, 0.8, 0.3));
-  addCol(P.pillar(b, -3.7, 3.4, 2.0, true, rand));
-  addCol(P.pillar(b, 3.7, 3.4, 2.6, false, rand));
   for (let i = 0; i < 10; i++) {
     const x = (rand() - 0.5) * 9;
     const z = (rand() - 0.5) * 9;
@@ -232,6 +249,188 @@ export function buildDungeons(scene, { quality = 'high' } = {}) {
       updaters.push((dt, t) => (lamp.rotation.y = t + s));
     }
   };
+
+  // Threadline — the Unfinished Atelier, built into the entry hall: a tailor's workshop still
+  // going up. The cross of paths to the four doors stays clear; the work fills the corners:
+  //   far left  scaffolding and a ladder       far right  the cutting table and two dress forms
+  //   near left the clothes rack and the sign  near right a wardrobe half framed, planks, crates
+  // Striped barriers fence the work off, two work lamps flicker, and one glowing thread runs
+  // from the spool over the scaffold to the draped form. It holds no relic: it is still being built.
+  {
+    const r = ROOMS.threadline;
+    const TH = 0xff8fc0; // the thread
+    const AMBER = 0xffb050; // work lamps
+    const WOOD = 0x6a5038;
+    const WOOD_L = 0x8a6a48;
+    // ---- far right: the cutting table, a spool, and two dress forms ----
+    const tx = 3.3;
+    const tz = r[1] + 1.0;
+    b.add(new THREE.BoxGeometry(1.6, 0.8, 0.9), WOOD, { pos: [tx, 0.4, tz], grad: 0.35 });
+    b.add(new THREE.BoxGeometry(1.75, 0.07, 1.0), WOOD_L, { pos: [tx, 0.83, tz] });
+    b.add(new THREE.BoxGeometry(0.5, 0.08, 0.36), 0x2f4a7a, { pos: [tx - 0.4, 0.9, tz - 0.1] });
+    b.add(new THREE.BoxGeometry(0.46, 0.06, 0.34), 0xc8b490, { pos: [tx - 0.4, 0.97, tz - 0.1] });
+    b.add(new THREE.BoxGeometry(0.28, 0.02, 0.05), 0x9a9aa2, { pos: [tx + 0.05, 0.88, tz + 0.25], rot: [0, 0.5, 0] });
+    const spool = { x: tx + 0.45, y: 1.02, z: tz - 0.05 };
+    b.add(new THREE.CylinderGeometry(0.1, 0.1, 0.03, 10), WOOD_L, { pos: [spool.x, 0.88, spool.z] });
+    b.add(new THREE.CylinderGeometry(0.1, 0.1, 0.03, 10), WOOD_L, { pos: [spool.x, 1.16, spool.z] });
+    colliders.push({ x: tx, z: tz, r: 0.95 });
+    const forms = [
+      { x: 2.5, z: -2.9, cloth: 0x7a2a4a },
+      { x: 3.95, z: -2.35, cloth: null },
+    ];
+    for (const f of forms) {
+      b.add(new THREE.CylinderGeometry(0.04, 0.04, 1.0, 5), 0x2c2622, { pos: [f.x, 0.5, f.z] });
+      for (let k = 0; k < 3; k++) {
+        const a = (k / 3) * Math.PI * 2;
+        b.add(new THREE.BoxGeometry(0.42, 0.05, 0.07), 0x2c2622, { pos: [f.x + Math.cos(a) * 0.18, 0.04, f.z + Math.sin(a) * 0.18], rot: [0, -a, 0] });
+      }
+      b.add(new THREE.CylinderGeometry(0.3, 0.24, 0.62, 9), 0xd8c9a8, { pos: [f.x, 1.32, f.z], scale: [1, 1, 0.75] }); // torso
+      b.add(new THREE.CylinderGeometry(0.16, 0.3, 0.16, 9), 0xd8c9a8, { pos: [f.x, 1.7, f.z], scale: [1, 1, 0.75] }); // shoulders
+      b.add(new THREE.CylinderGeometry(0.06, 0.07, 0.12, 6), 0x2c2622, { pos: [f.x, 1.84, f.z] }); // neck knob
+      if (f.cloth) {
+        // a length of cloth pinned over one shoulder, hanging down the front
+        b.add(new THREE.BoxGeometry(0.36, 0.9, 0.05), f.cloth, { pos: [f.x + 0.05, 1.28, f.z + 0.23], rot: [0.08, 0, -0.18], grad: 0.3 });
+        b.add(new THREE.BoxGeometry(0.4, 0.06, 0.4), f.cloth, { pos: [f.x - 0.1, 1.76, f.z], rot: [0, 0, 0.3] });
+      }
+      colliders.push({ x: f.x, z: f.z, r: 0.42 });
+    }
+    // ---- far left: scaffolding against the far wall, a ladder in front ----
+    const sx = -3.2;
+    const sz = r[1] + 1.4;
+    for (const [px, pz] of [[sx - 0.9, sz - 0.6], [sx + 0.9, sz - 0.6], [sx - 0.9, sz + 0.6], [sx + 0.9, sz + 0.6]]) {
+      b.add(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 5), WOOD, { pos: [px, 1.3, pz] });
+    }
+    for (const y of [1.05, 2.05]) {
+      for (let k = 0; k < 3; k++) b.add(new THREE.BoxGeometry(2.0, 0.06, 0.36), WOOD_L, { pos: [sx, y, sz - 0.4 + k * 0.4], jitter: 0.03, rot: [0, (k - 1) * 0.02, 0] });
+    }
+    for (const pz of [sz - 0.6, sz + 0.6]) b.add(new THREE.BoxGeometry(2.0, 0.05, 0.05), WOOD, { pos: [sx, 1.55, pz], rot: [0, 0, 0.5] });
+    b.add(new THREE.CylinderGeometry(0.12, 0.11, 0.18, 8), 0xcfc4ae, { pos: [sx + 0.5, 2.17, sz] }); // a paint pot up on the deck
+    b.add(new THREE.BoxGeometry(1.2, 0.12, 0.3), WOOD_L, { pos: [sx - 0.3, 2.14, sz + 0.2], rot: [0, 0.1, 0] });
+    colliders.push({ x: sx, z: sz, r: 1.25 });
+    const lx = sx - 0.2;
+    const lz = sz + 1.15;
+    for (const d of [-0.22, 0.22]) b.add(new THREE.BoxGeometry(0.05, 2.4, 0.05), WOOD_L, { pos: [lx + d, 1.15, lz], rot: [-0.28, 0, 0] });
+    for (let k = 0; k < 6; k++) b.add(new THREE.BoxGeometry(0.44, 0.04, 0.04), WOOD_L, { pos: [lx, 0.25 + k * 0.38, lz + 0.32 - k * 0.105] });
+    colliders.push({ x: lx, z: lz, r: 0.35 });
+    // ---- near left: the clothes rack against the left wall, the sign, a toolbox ----
+    const rx = r[0] + 0.6;
+    const rz0 = 1.9;
+    for (const dz of [0, 2.4]) b.add(new THREE.CylinderGeometry(0.035, 0.035, 1.9, 5), 0x3a3a40, { pos: [rx, 0.95, rz0 + dz] });
+    b.add(new THREE.CylinderGeometry(0.03, 0.03, 2.5, 5).rotateX(Math.PI / 2), 0x3a3a40, { pos: [rx, 1.86, rz0 + 1.2] });
+    const garments = [0x2f4a7a, 0xc8b490, 0x7a2a4a, 0x3c5a3c, 0x8a8a92];
+    garments.forEach((col, k) => {
+      const gz = rz0 + 0.3 + k * 0.45;
+      b.add(new THREE.TorusGeometry(0.07, 0.008, 3, 8, Math.PI), 0x9a9aa2, { pos: [rx, 1.84, gz], rot: [0, Math.PI / 2, 0] });
+      const long = k % 2 === 0;
+      b.add(new THREE.BoxGeometry(0.06, long ? 0.9 : 0.6, 0.38), col, { pos: [rx, long ? 1.3 : 1.45, gz], rot: [0, 0, (k % 3 - 1) * 0.04], grad: 0.25 });
+    });
+    colliders.push({ x: rx, z: rz0 + 0.6, r: 0.5 }, { x: rx, z: rz0 + 1.8, r: 0.5 });
+    accentLight(rx + 1.2, rz0 + 1.2, 0xffd8b0, 1.8, 6); // a warm lamp over the rack
+    b.add(new THREE.BoxGeometry(0.5, 0.22, 0.24), 0x8a2a24, { pos: [-2.1, 0.11, 2.3], rot: [0, 0.4, 0] }); // toolbox
+    b.add(new THREE.BoxGeometry(0.3, 0.05, 0.05), 0x3a3a40, { pos: [-2.1, 0.26, 2.3], rot: [0, 0.4, 0] });
+    // ---- near right: a wardrobe only half framed, planks and crates ----
+    const wx = 3.8;
+    const wz = 3.1;
+    for (const [dx, dz] of [[-0.45, -0.7], [0.45, -0.7], [-0.45, 0.7], [0.45, 0.7]]) b.add(new THREE.BoxGeometry(0.08, 2.0, 0.08), WOOD, { pos: [wx + dx, 1.0, wz + dz] });
+    b.add(new THREE.BoxGeometry(1.0, 0.08, 1.5), WOOD_L, { pos: [wx, 2.02, wz] });
+    b.add(new THREE.BoxGeometry(1.0, 1.4, 0.04), WOOD_L, { pos: [wx, 1.2, wz - 0.72], grad: 0.3 });
+    b.add(new THREE.CylinderGeometry(0.02, 0.02, 1.3, 5).rotateX(Math.PI / 2), 0x9a9aa2, { pos: [wx, 1.75, wz] });
+    colliders.push({ x: wx, z: wz, r: 0.8 });
+    for (let k = 0; k < 4; k++) b.add(new THREE.BoxGeometry(1.6, 0.07, 0.24), WOOD_L, { pos: [2.45, 0.05 + k * 0.07, 4.3 + (k % 2) * 0.05], rot: [0, 0.08 * (k % 2 ? 1 : -1), 0] });
+    colliders.push({ x: 2.05, z: 4.3, r: 0.4 }, { x: 2.85, z: 4.3, r: 0.4 });
+    addCol(P.crate(b, 4.25, 1.9, 0.55, -0.3));
+    // ---- striped barriers fencing off the work ----
+    const stripes = new THREE.MeshLambertMaterial({ map: hazardTexture() });
+    const legMat = new THREE.MeshLambertMaterial({ color: WOOD });
+    const barrier = (x, z, ry) => {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+      g.rotation.y = ry;
+      root.add(g);
+      const board = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.22, 0.05), stripes);
+      board.position.y = 0.82;
+      board.castShadow = true;
+      g.add(board);
+      for (const s of [-1, 1])
+        for (const t of [-1, 1]) {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.95, 0.05), legMat);
+          leg.position.set(s * 0.6, 0.45, t * 0.12);
+          leg.rotation.x = -t * 0.22;
+          g.add(leg);
+        }
+      colliders.push({ x: x - Math.cos(ry) * 0.45, z: z + Math.sin(ry) * 0.45, r: 0.35 }, { x: x + Math.cos(ry) * 0.45, z: z - Math.sin(ry) * 0.45, r: 0.35 });
+    };
+    barrier(-2.7, 1.75, 0.08);
+    barrier(2.75, 1.75, -0.1);
+    barrier(2.75, -1.75, 0.06);
+    barrier(-1.75, -2.6, Math.PI / 2 + 0.1);
+    // ---- the sign, facing whoever walks in from the hallway ----
+    const sign = new THREE.Group();
+    sign.position.set(-2.55, 0, 3.9);
+    sign.rotation.y = 0.35;
+    root.add(sign);
+    for (const s of [-1, 1]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.4, 0.07), legMat);
+      post.position.set(s * 0.45, 0.7, 0);
+      sign.add(post);
+    }
+    const face = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.7, 0.05), [
+      legMat,
+      legMat,
+      legMat,
+      legMat,
+      new THREE.MeshLambertMaterial({ map: constructionSignTexture() }),
+      legMat,
+    ]);
+    face.position.y = 1.1;
+    face.castShadow = true;
+    sign.add(face);
+    colliders.push({ x: sign.position.x, z: sign.position.z, r: 0.45 });
+    // ---- light: two work lamps on stands, and the thread's own glow ----
+    const lamps = [];
+    for (const [x, z] of [[-1.8, r[1] + 0.7], [1.85, 2.6]]) {
+      b.add(new THREE.CylinderGeometry(0.03, 0.03, 2.2, 5), 0x2c2622, { pos: [x, 1.1, z] });
+      b.add(new THREE.BoxGeometry(0.3, 0.05, 0.05), 0x2c2622, { pos: [x + 0.12, 2.2, z] });
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), emissive(AMBER));
+      bulb.position.set(x + 0.25, 2.1, z);
+      root.add(bulb);
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: AMBER, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+      halo.scale.set(1.2, 1.2, 1);
+      bulb.add(halo);
+      lamps.push(accentLight(x + 0.25, z, AMBER, 2.0, 11));
+      colliders.push({ x, z, r: 0.2 });
+    }
+    // the thread: from the spool, up over the scaffold, back across the hall, down to the draped form
+    const f0 = forms[0];
+    const path = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(spool.x, spool.y, spool.z),
+      new THREE.Vector3(tx - 0.4, 2.3, tz - 0.2),
+      new THREE.Vector3(0.4, 2.95, r[1] + 1.2),
+      new THREE.Vector3(sx + 0.9, 2.7, sz + 0.6),
+      new THREE.Vector3(-0.8, 3.0, -0.6),
+      new THREE.Vector3(1.4, 2.6, -2.0),
+      new THREE.Vector3(f0.x, 1.8, f0.z),
+    ]);
+    const threadMat = new THREE.MeshBasicMaterial({ color: TH, toneMapped: false, transparent: true, opacity: 0.85 });
+    root.add(new THREE.Mesh(new THREE.TubeGeometry(path, 120, 0.012, 4, false), threadMat));
+    const beads = [0, 0.33, 0.66].map((ph) => {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 4), emissive(0xffd0e4));
+      const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: TH, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
+      h.scale.set(0.45, 0.45, 1);
+      m.add(h);
+      root.add(m);
+      return { m, ph };
+    });
+    const L = accentLight(f0.x - 0.4, f0.z + 0.6, TH, 2.0, 7);
+    updaters.push((dt, t) => {
+      for (const bd of beads) bd.m.position.copy(path.getPointAt((t * 0.08 + bd.ph) % 1));
+      threadMat.opacity = 0.7 + Math.sin(t * 2.2) * 0.15;
+      L.intensity = 6.5 + Math.sin(t * 1.7) * 1.2;
+      lamps.forEach((l, k) => (l.intensity = 11 + Math.sin(t * 9 + k * 2) * 0.3 + (Math.sin(t * 23 + k) > 0.985 ? -4 : 0))); // they flicker now and then
+    });
+    chambers.threadline = { rect: r, x: 0, z: 0 };
+    interactables.push({ id: 'project:threadline', x: f0.x - 0.55, z: f0.z + 0.7, r: 2.6, y: 2.6, label: 'Look over the unfinished atelier' });
+  }
 
   // Rala.ai — the Duelist's Arena: a sunken ring and a hovering crystal that watches every move.
   {
@@ -647,7 +846,7 @@ export function buildDungeons(scene, { quality = 'high' } = {}) {
   }
 
   // scattered rubble in the chambers
-  for (const key of Object.keys(ROOMS).filter((k) => k !== 'hall')) {
+  for (const key of Object.keys(ROOMS).filter((k) => k !== 'threadline')) {
     const r = ROOMS[key];
     for (let i = 0; i < 8; i++) {
       const x = r[0] + 0.6 + rand() * (r[2] - r[0] - 1.2);
@@ -684,15 +883,17 @@ export function buildDungeons(scene, { quality = 'high' } = {}) {
   }
 
   // Which chamber is the player in? (for the discovery banner)
+  // The hallway counts as a place of its own, so walking from it into the entry hall
+  // always shows Threadline's banner, even on the way back in.
   const roomAt = (wx, wz) => {
     const { x, z } = toLocal(wx, wz);
-    return Object.keys(ROOMS).find((k) => inRect(x, z, ROOMS[k]));
+    return Object.keys(ROOMS).find((k) => inRect(x, z, ROOMS[k])) || (inRect(x, z, HALLWAY) ? 'hallway' : undefined);
   };
 
   // interactables and exits are compared with the player in world space
   for (const it of interactables) Object.assign(it, toWorld(it.x, it.z));
-  const exit = toWorld(0, 4.55);
-  const spawn = toWorld(0, 2.4);
+  const exit = toWorld(0, STAIRS_Z - 0.45);
+  const spawn = toWorld(0, STAIRS_Z - 2.6);
   const upScreen = Math.atan2(-Math.SQRT1_2, -Math.SQRT1_2);
 
   return {
@@ -706,7 +907,7 @@ export function buildDungeons(scene, { quality = 'high' } = {}) {
     spawn: { x: spawn.x, z: spawn.z, heading: upScreen },
     clamp: (t) => {
       const l = toLocal(t.x, t.z);
-      const w = toWorld(THREE.MathUtils.clamp(l.x, -14.5, 14.5), THREE.MathUtils.clamp(l.z, -28.5, 1.5));
+      const w = toWorld(THREE.MathUtils.clamp(l.x, -14.5, 14.5), THREE.MathUtils.clamp(l.z, -28.5, STAIRS_Z - 3));
       t.x = w.x;
       t.z = w.z;
     },
@@ -876,6 +1077,54 @@ function gaugeTexture() {
     g.beginPath();
     g.arc(w / 2, w / 2, w / 2 - 8, 0, Math.PI * 2);
     g.stroke();
+  });
+}
+
+// Yellow-and-black hazard stripes for the barriers.
+function hazardTexture() {
+  const t = canvasTex(256, 40, (g, w, h) => {
+    g.fillStyle = '#1c1915';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#e6b43c';
+    for (let x = -h; x < w + h; x += 40) {
+      g.beginPath();
+      g.moveTo(x, h);
+      g.lineTo(x + 20, h);
+      g.lineTo(x + 20 + h, 0);
+      g.lineTo(x + h, 0);
+      g.fill();
+    }
+  });
+  return t;
+}
+
+// The board at the door of the Threadline chamber.
+function constructionSignTexture() {
+  return canvasTex(352, 224, (g, w, h) => {
+    g.fillStyle = '#e6b43c';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#1c1915';
+    for (let x = -30; x < w + 30; x += 32) {
+      // striped border top and bottom
+      for (const y of [0, h - 22]) {
+        g.beginPath();
+        g.moveTo(x, y + 22);
+        g.lineTo(x + 16, y + 22);
+        g.lineTo(x + 38, y);
+        g.lineTo(x + 22, y);
+        g.fill();
+      }
+    }
+    g.fillStyle = '#2a211a';
+    g.fillRect(14, 30, w - 28, h - 60);
+    g.fillStyle = '#f0c860';
+    g.textAlign = 'center';
+    g.font = '700 30px Cinzel, serif';
+    g.fillText('UNDER', w / 2, 78);
+    g.fillText('CONSTRUCTION', w / 2, 114);
+    g.fillStyle = '#ffb3d0';
+    g.font = 'italic 600 24px Spectral, Georgia, serif';
+    g.fillText('Threadline: mind the thread', w / 2, 158);
   });
 }
 

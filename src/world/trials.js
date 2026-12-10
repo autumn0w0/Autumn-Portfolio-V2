@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { Batch, flatMat, rng, glowTexture } from './geo.js';
 import { Fire, Ash, Mist } from './effects.js';
 import { Player } from './player.js';
+import { LOOKS } from './characters.js';
 import { GEAR, SPELLS, autumnArsenal } from '../game/build.js';
 
 const inRect = (x, z, r, pad = 0) => x > r[0] + pad && x < r[2] - pad && z > r[1] + pad && z < r[3] - pad;
@@ -1522,7 +1523,7 @@ export function buildTrialGate(scene, { quality = 'high' } = {}) {
       // a moment's warmth between the fights
       c.heal(99);
       // Autumn in grey (the builder's favourite), with silver trim and amber eyes
-      autumn = new Player(scene, { cloak: 0x707076, trim: 0xd0d4da, leather: 0x4a4a50, boots: 0x26262a, pack: false, lantern: false, eyes: 0xffa040 });
+      autumn = new Player(scene, LOOKS.akhilesh);
       const w = toWorld(0, AZ0 + 1.5);
       autumn.place(w.x, w.z, Math.atan2(Math.SQRT1_2, Math.SQRT1_2));
       const mats = [];

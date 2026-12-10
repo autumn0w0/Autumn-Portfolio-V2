@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import { Batch, flatMat, rng, PAL, glowTexture } from './geo.js';
 import { Fire, Ash, textSprite } from './effects.js';
-import { buildAdventurer } from './player.js';
+import { buildAdventurer, LOOKS, bustFor } from './characters.js';
 import { experience } from '../content.js';
 import { buildCar } from './car.js';
 
@@ -200,8 +200,9 @@ export function buildHall(scene, { quality = 'high' } = {}) {
 
   const ghostMat = new THREE.MeshBasicMaterial({ color: ECHO, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide });
   function makeGhost(x, z, facing, pose, { scale = 1, faint = false, dark = false } = {}) {
-    const EYES = dark ? 0xb070ff : 0xffffff;
-    const fig = buildAdventurer({ pack: false, lantern: false, eyes: EYES });
+    const look = dark ? LOOKS.ghostDark : LOOKS.ghost;
+    const EYES = look.eyes;
+    const fig = buildAdventurer(look);
     const mats = [];
     fig.root.traverse((o) => {
       if (!o.isMesh) return;
@@ -455,7 +456,7 @@ export function buildHall(scene, { quality = 'high' } = {}) {
     const g = scenes[sceneFor(exp.org)](cx, 3.1, s);
     const ghost = makeGhost(g.gx, g.gz, g.face, g.pose);
     nameplate(exp.org, cx, 4.1);
-    interactables.push({ id: `echo:${idx}`, x: cx + s * 0.5, z: 3.65, r: 2.4, y: 2.6, label: `Talk to the echo at ${exp.org}`, bust: ghost.fig.root });
+    interactables.push({ id: `echo:${idx}`, x: cx + s * 0.5, z: 3.65, r: 2.4, y: 2.6, label: `Talk to the echo at ${exp.org}`, bust: bustFor('echo', ghost.fig) });
   });
 
   // beside the cabins: shelves of old records against the back wall, and a plant
@@ -494,7 +495,7 @@ export function buildHall(scene, { quality = 'high' } = {}) {
       g.fig.root.scale.setScalar(1.05);
       const label = nameplate(exp.org, x, z + 0.9);
       label.material.color.setHex(0xb7a6c8);
-      interactables.push({ id: `echo:${idx}`, x, z: z + 0.8, r: 1.8, y: 2.6, label: `Approach the shadow: ${exp.org}`, bust: g.fig.root });
+      interactables.push({ id: `echo:${idx}`, x, z: z + 0.8, r: 1.8, y: 2.6, label: `Approach the shadow: ${exp.org}`, bust: bustFor('echo', g.fig) });
       // wisps of shadow curling up off them
       const wisps = [];
       for (let w = 0; w < 5; w++) {
@@ -544,7 +545,7 @@ export function buildHall(scene, { quality = 'high' } = {}) {
     const g = scenes[sceneFor(exp.org)](cx, cz, s);
     const ghost = makeGhost(g.gx, g.gz, g.face, g.pose);
     nameplate(exp.org, cx, cz + 1.05);
-    interactables.push({ id: `echo:${idx}`, x: cx + s * 0.5, z: cz + 0.6, r: 2.4, y: 2.6, label: `Talk to the echo at ${exp.org}`, bust: ghost.fig.root });
+    interactables.push({ id: `echo:${idx}`, x: cx + s * 0.5, z: cz + 0.6, r: 2.4, y: 2.6, label: `Talk to the echo at ${exp.org}`, bust: bustFor('echo', ghost.fig) });
   });
 
   // ---------------- side rooms ----------------

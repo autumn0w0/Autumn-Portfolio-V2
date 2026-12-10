@@ -2,121 +2,9 @@
 import * as THREE from 'three';
 import { PAL, glowTexture } from './geo.js';
 import { makeGear } from './gear.js';
+import { buildAdventurer, buildWanderer } from './characters.js';
 
-const mat = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, flatShading: true, ...extra });
-
-function mesh(geo, m, x = 0, y = 0, z = 0) {
-  const o = new THREE.Mesh(geo, m);
-  o.position.set(x, y, z);
-  o.castShadow = true;
-  o.receiveShadow = true;
-  return o;
-}
-
-// Front of the model is +Z.
-export function buildAdventurer({
-  cloak = 0x423f52,
-  trim = PAL.gold,
-  leather = 0x4a3a2c,
-  boots = 0x231d19,
-  pack = true,
-  lantern = true,
-  eyes = 0xffc070,
-} = {}) {
-  const root = new THREE.Group();
-  const body = new THREE.Group(); // bobs and leans
-  root.add(body);
-  const M = {
-    cloak: mat(cloak, { side: THREE.DoubleSide }),
-    trim: mat(trim),
-    leather: mat(leather),
-    boots: mat(boots),
-    dark: mat(0x0b0a0d),
-    metal: mat(0x2c2a2a),
-    pack: mat(0x5a4330),
-  };
-
-  // legs: pivot at the hip
-  const legs = [-1, 1].map((s) => {
-    const pivot = new THREE.Group();
-    pivot.position.set(s * 0.12, 0.8, 0);
-    pivot.add(mesh(new THREE.BoxGeometry(0.17, 0.5, 0.19), M.leather, 0, -0.25, 0));
-    pivot.add(mesh(new THREE.BoxGeometry(0.19, 0.34, 0.24), M.boots, 0, -0.63, 0.02));
-    body.add(pivot);
-    return pivot;
-  });
-
-  const torso = new THREE.Group();
-  torso.position.y = 0.8;
-  body.add(torso);
-  torso.add(mesh(new THREE.CylinderGeometry(0.23, 0.28, 0.62, 7), M.leather, 0, 0.32, 0));
-  torso.add(mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.07, 7), M.boots, 0, 0.06, 0)); // belt
-  torso.add(mesh(new THREE.BoxGeometry(0.08, 0.07, 0.04), M.trim, 0, 0.06, 0.28)); // buckle
-
-  // cloak: an open cone around the body, open at the front
-  const cloakGeo = new THREE.CylinderGeometry(0.3, 0.6, 1.08, 10, 1, true, Math.PI * 0.18, Math.PI * 1.64);
-  const cloakMesh = mesh(cloakGeo, M.cloak, 0, 0.18, 0);
-  torso.add(cloakMesh);
-  const hem = mesh(new THREE.TorusGeometry(0.6, 0.025, 4, 20, Math.PI * 1.64), M.trim, 0, -0.35, 0);
-  hem.rotation.x = Math.PI / 2;
-  hem.rotation.z = Math.PI / 2 + Math.PI * 0.18;
-  torso.add(hem);
-  // mantle over the shoulders
-  torso.add(mesh(new THREE.CylinderGeometry(0.2, 0.42, 0.28, 10), M.cloak, 0, 0.62, 0));
-  torso.add(mesh(new THREE.SphereGeometry(0.05, 6, 4), M.trim, 0.13, 0.66, 0.25)); // clasp
-
-  // head: hood with a shadowed face and two faint eyes
-  const head = new THREE.Group();
-  head.position.y = 0.86;
-  torso.add(head);
-  const hood = mesh(new THREE.SphereGeometry(0.25, 9, 7), M.cloak, 0, 0, -0.02);
-  hood.scale.set(1, 1.12, 1.08);
-  head.add(hood);
-  const tip = mesh(new THREE.ConeGeometry(0.12, 0.3, 6), M.cloak, 0, 0.12, -0.2);
-  tip.rotation.x = -1.1;
-  head.add(tip);
-  const face = mesh(new THREE.SphereGeometry(0.17, 8, 6), M.dark, 0, -0.03, 0.1);
-  face.scale.set(1, 1.05, 0.7);
-  head.add(face);
-  const eyeMat = new THREE.MeshBasicMaterial({ color: eyes, toneMapped: false });
-  [-1, 1].forEach((s) => head.add(new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.02, 0.01), eyeMat).translateX(s * 0.06).translateY(-0.01).translateZ(0.215)));
-
-  // arms: pivot at the shoulder
-  const arms = [-1, 1].map((s) => {
-    const pivot = new THREE.Group();
-    pivot.position.set(s * 0.33, 0.58, 0);
-    pivot.add(mesh(new THREE.BoxGeometry(0.13, 0.5, 0.14), M.cloak, 0, -0.24, 0));
-    pivot.add(mesh(new THREE.BoxGeometry(0.11, 0.12, 0.12), M.leather, 0, -0.53, 0));
-    torso.add(pivot);
-    return pivot;
-  });
-
-  if (pack) {
-    torso.add(mesh(new THREE.BoxGeometry(0.38, 0.44, 0.2), M.pack, 0, 0.36, -0.3));
-    const roll = mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.46, 7), mat(0x6e3439), 0, 0.64, -0.3);
-    roll.rotation.z = Math.PI / 2;
-    torso.add(roll);
-  }
-
-  let light = null;
-  let core = null;
-  if (lantern) {
-    const lan = new THREE.Group();
-    lan.position.set(0, -0.62, 0.05);
-    arms[1].add(lan);
-    lan.add(mesh(new THREE.BoxGeometry(0.02, 0.1, 0.02), M.metal, 0, 0.0, 0));
-    lan.add(mesh(new THREE.BoxGeometry(0.16, 0.03, 0.16), M.metal, 0, -0.06, 0));
-    lan.add(mesh(new THREE.BoxGeometry(0.16, 0.03, 0.16), M.metal, 0, -0.26, 0));
-    core = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.17, 0.11), new THREE.MeshBasicMaterial({ color: 0xffc977, toneMapped: false }));
-    core.position.y = -0.16;
-    lan.add(core);
-    light = new THREE.PointLight(0xffb060, 9, 10, 1.4);
-    light.position.y = -0.16;
-    lan.add(light);
-  }
-
-  return { root, body, torso, head, legs, arms, cloak: cloakMesh, light, core };
-}
+export { buildAdventurer }; // still importable from here; the model itself lives in characters.js
 
 // A short dagger, point down (local -Y), grip at y≈0.43: used in the stump and in the wanderer's hand.
 export function makeDagger() {
@@ -279,8 +167,10 @@ const WALK = 4.4;
 const RUN = 7.4;
 
 export class Player {
-  constructor(scene, rigOpts = {}) {
-    this.rig = buildAdventurer(rigOpts);
+  // No rigOpts: you, the Wanderer (the knight in characters.js). With rigOpts: a hooded adventurer
+  // in those colours, as Autumn in the final trial.
+  constructor(scene, rigOpts = null) {
+    this.rig = rigOpts ? buildAdventurer(rigOpts) : buildWanderer();
     this.obj = this.rig.root;
     scene.add(this.obj);
     // warm pool of lantern light on the ground keeps the player easy to spot

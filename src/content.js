@@ -560,6 +560,39 @@ export const experience = [
 //   image: a screenshot in public/, e.g. 'projects/rala.png'
 export const projects = [
   {
+    key: 'threadline',
+    title: 'Threadline',
+    kind: 'AI fashion assistant · in progress',
+    chamber: 'The Unfinished Atelier',
+    // still being built: the chamber is a workshop under construction, and it holds no relic
+    wip: true,
+    status: 'The digital closet, outfit ideas, the stylist chat and matching a found item work today; feedback, evals and metrics are being built now.',
+    description:
+      'A fashion assistant built around a digital closet. Photograph your clothes, and an AI tags each piece; then it suggests outfits from what you already own, explains its picks, and tells you how something you found in a shop would work with your wardrobe.',
+    problem:
+      'Most people forget half of what they own, and "what should I wear?" gets answered from the same few pieces. Styling apps either ignore your real wardrobe or ask you to tag every item by hand.',
+    solution:
+      'Threadline does the tagging with a vision model, keeps the closet in MongoDB and S3, and builds outfits with plain scoring rules (slots, colour, formality, pattern, style) so results are repeatable. The LLM only reads the request and writes the reasons, and a grounding check rejects any item that is not in the outfit or not in your closet. A router agent decides what each chat message needs.',
+    tech: ['Python', 'FastAPI', 'LangGraph', 'LangChain', 'Gemini', 'Cohere', 'Langfuse', 'MongoDB', 'Redis', 'Weaviate', 'AWS S3', 'Docker', 'pytest', 'React', 'TypeScript', 'Vite', 'Tailwind CSS'],
+    features: [
+      'Digital closet: upload a photo, get an AI suggestion for category, colour, season and style, then review, edit, filter or delete',
+      'Outfit ideas from occasion, formality, season, weather and style, as a LangGraph flow with a grounding check and a retry',
+      'Follow-ups on the same conversation ("swap the shoes"), saved per thread',
+      'Match a found item: photograph something in a shop and see which outfits from your closet it fits',
+      'A stylist chat with a router agent that picks the right flow for each message',
+      'Photo safety: documents, drawings and anything that is not clothing are rejected and deleted at once',
+      'Tracing and versioned prompts in Langfuse, with images masked out of every trace',
+    ],
+    next: ['Feedback, personal ranking and evals (in progress)', 'Shopping suggestions', 'Inspiration boards'],
+    challenges: '',
+    results: '',
+    image: '',
+    links: [
+      { label: 'AI agent on GitHub', url: 'https://github.com/autumn0w0/Threadline-AI-Agent' },
+      { label: 'Web app on GitHub', url: 'https://github.com/autumn0w0/Threadline-FE' },
+    ],
+  },
+  {
     key: 'botsmith',
     title: 'BotSmith',
     kind: 'Final year project · low-code LLM platform',

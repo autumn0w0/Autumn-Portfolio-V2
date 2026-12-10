@@ -4,8 +4,9 @@
 import * as THREE from 'three';
 import { Batch, flatMat, fbm, rng, S, faceScreen, PAL, glowTexture } from './geo.js';
 import * as P from './props.js';
-import { Fire, Ash, Mist, veil, textSprite } from './effects.js';
-import { buildAdventurer, makeDagger } from './player.js';
+import { Fire, Ash, Mist, veil } from './effects.js';
+import { makeDagger } from './player.js';
+import { makeAnkylosaurus, bustFor } from './characters.js';
 import { locations } from '../content.js';
 import { state } from '../game/state.js';
 import { buildCampLife, life, zoneFlat, zoneHeight, zoneColor, inZone, waterDepth } from './campLife.js';
@@ -242,7 +243,7 @@ export function buildCamp(scene, { quality = 'high' } = {}) {
       r: 2.4,
       y: 2.0,
       label: 'Say hello to Anky',
-      bust: { obj: anky.obj, front: [1, 0, 0], on: anky.head, face: anky.head, size: 1.45, drop: -0.04, turn: -0.4 },
+      bust: bustFor('anky', anky),
       talk: () => ({ name: 'Anky the ankylosaurus', title: 'Bonk Potato', lines: ankyLines() }),
     });
   }
@@ -697,148 +698,4 @@ function ankyLines() {
   const line = ANKY_LINES[ankyTurn % ANKY_LINES.length];
   ankyTurn++;
   return [line];
-}
-function makeAnkylosaurus(getPlayer) {
-  const WAKE_R = 3.4; // he wakes when the player is this close
-  const SLEEP_R = 5.5; // and dozes off again a few seconds after they go past this
-  const obj = new THREE.Group();
-  const mat = (c) => new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: 0.9 });
-  const skin = mat(0x6e7a4e);
-  const belly = mat(0x9a9468);
-  const plate = mat(0x4e4a38);
-  const bone = mat(0xb8ab88);
-  const eyeMat = mat(0x15151a);
-  const add = (parent, geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => {
-    const mesh = new THREE.Mesh(geo, m);
-    mesh.position.set(x, y, z);
-    mesh.rotation.set(rx, ry, rz);
-    mesh.castShadow = true;
-    parent.add(mesh);
-    return mesh;
-  };
-  const body = new THREE.Group();
-  obj.add(body);
-  add(body, new THREE.SphereGeometry(1, 12, 8).scale(1.15, 0.48, 0.78), skin, 0, 0, 0);
-  add(body, new THREE.SphereGeometry(1, 10, 6).scale(1.0, 0.3, 0.62), belly, 0, -0.16, 0);
-  for (let i = 0; i < 6; i++) {
-    const x = -0.85 + i * 0.34;
-    const h = 0.42 - Math.abs(x) * 0.12;
-    for (const zz of [-0.36, 0, 0.36]) add(body, new THREE.ConeGeometry(0.12, 0.16, 5), plate, x, h + (zz === 0 ? 0.04 : -0.06), zz * (1 - Math.abs(x) * 0.25));
-  }
-  for (let i = 0; i < 5; i++) {
-    const x = -0.8 + i * 0.4;
-    for (const side of [-1, 1]) add(body, new THREE.ConeGeometry(0.08, 0.32, 4), bone, x, 0.02, side * 0.74, (side * Math.PI) / 2, 0, 0);
-  }
-  // the head, low and wide, with little horns at the back
-  const head = new THREE.Group();
-  head.position.set(1.15, -0.05, 0);
-  body.add(head);
-  add(head, new THREE.BoxGeometry(0.46, 0.28, 0.42), skin, 0.18, 0, 0);
-  add(head, new THREE.BoxGeometry(0.2, 0.18, 0.3), skin, 0.46, -0.04, 0);
-  const eyes = [];
-  for (const side of [-1, 1]) {
-    add(head, new THREE.ConeGeometry(0.06, 0.16, 4), bone, 0.02, 0.1, side * 0.22, side * 0.9, 0, 0);
-    eyes.push(add(head, new THREE.BoxGeometry(0.05, 0.05, 0.04), eyeMat, 0.32, 0.06, side * 0.2));
-  }
-  // four stubby legs: they fold under him while he sleeps
-  const legs = [];
-  for (const [x, z] of [
-    [0.6, 0.42],
-    [0.6, -0.42],
-    [-0.6, 0.45],
-    [-0.6, -0.45],
-  ]) {
-    const leg = new THREE.Group();
-    leg.position.set(x, 0.5, z);
-    obj.add(leg);
-    add(leg, new THREE.CylinderGeometry(0.15, 0.17, 0.5, 6), skin, 0, -0.25, 0);
-    legs.push(leg);
-  }
-  // the tail, in two pivoting pieces, ending in a bony club
-  const tail = new THREE.Group();
-  tail.position.set(-1.05, 0.0, 0);
-  body.add(tail);
-  add(tail, new THREE.CylinderGeometry(0.1, 0.24, 0.8, 6), skin, -0.4, 0, 0, 0, 0, Math.PI / 2);
-  const tail2 = new THREE.Group();
-  tail2.position.set(-0.78, 0, 0);
-  tail.add(tail2);
-  add(tail2, new THREE.CylinderGeometry(0.06, 0.1, 0.6, 6), skin, -0.3, 0, 0, 0, 0, Math.PI / 2);
-  add(tail2, new THREE.SphereGeometry(0.2, 8, 6).scale(1.2, 0.8, 1.3), bone, -0.66, 0, 0);
-  for (const side of [-1, 1]) add(tail2, new THREE.SphereGeometry(0.11, 6, 5), bone, -0.66, 0, side * 0.2);
-
-  // Zzz drifting up while he sleeps
-  const zs = [0, 1, 2].map((k) => {
-    const z = textSprite('z', { color: '#d8e2f0', font: '700 96px Cinzel, serif', h: 0.3 + k * 0.08 });
-    z.material.transparent = true;
-    z.material.depthWrite = false;
-    obj.add(z);
-    return { z, ph: k / 3 };
-  });
-  // a little "!" when he wakes
-  const bang = textSprite('!', { color: '#ffd27a', font: '700 120px Cinzel, serif', h: 0.38 });
-  bang.material.transparent = true;
-  bang.material.opacity = 0;
-  bang.position.set(1.3, 1.6, 0);
-  obj.add(bang);
-
-  let t = Math.random() * 10;
-  let awake = 0; // 0 asleep … 1 standing
-  let wantAwake = false;
-  let farFor = 0;
-  let bangT = 0;
-  const local = new THREE.Vector3();
-  const update = (dt) => {
-    t += dt;
-    // is the player close?
-    const p = getPlayer && getPlayer();
-    let lookY = 0;
-    if (p) {
-      local.set(p.x, 0, p.z);
-      obj.worldToLocal(local);
-      const d = Math.hypot(local.x, local.z);
-      if (d < WAKE_R) {
-        if (!wantAwake) bangT = 1.2; // just woke up
-        wantAwake = true;
-        farFor = 0;
-      } else if (d > SLEEP_R) {
-        farFor += dt;
-        if (farFor > 3) wantAwake = false;
-      }
-      // turn his head towards the player (only so far)
-      lookY = THREE.MathUtils.clamp(Math.atan2(-local.z, local.x - 1.2), -0.8, 0.8);
-    }
-    awake += ((wantAwake ? 1 : 0) - awake) * Math.min(1, dt * (wantAwake ? 2.5 : 0.8));
-    const a = awake;
-    const ease = a * a * (3 - 2 * a);
-
-    // body: low on the ground asleep, up on his legs awake
-    body.position.y = 0.32 + 0.3 * ease;
-    const breath = a < 0.5 ? Math.sin(t * 0.9) * 0.05 : Math.sin(t * 1.4) * 0.025; // slow, deep breaths asleep
-    body.scale.y = 1 + breath;
-    for (const leg of legs) {
-      leg.scale.y = 0.35 + 0.65 * ease;
-      leg.position.y = 0.18 + 0.32 * ease;
-    }
-    // head: resting on the ground asleep; awake, it grazes now and then and watches the player
-    const graze = Math.max(0, Math.sin(t * 0.35)) ** 3 * (p ? 0.3 : 1);
-    head.rotation.z = -0.32 * (1 - ease) - graze * 0.4 * ease;
-    head.rotation.y = lookY * ease + Math.sin(t * 0.5) * 0.08 * ease;
-    // eyes shut asleep, open awake (with a blink now and then)
-    const blink = Math.sin(t * 2.3) > 0.97 ? 0.15 : 1;
-    for (const e of eyes) e.scale.y = 0.15 + 0.85 * ease * blink;
-    // tail: curled round him asleep, swaying awake
-    tail.rotation.y = 0.75 * (1 - ease) + Math.sin(t * 0.7) * 0.25 * ease;
-    tail2.rotation.y = 0.6 * (1 - ease) + Math.sin(t * 0.7 - 0.8) * 0.3 * ease;
-    // Zzz rise and fade while asleep
-    for (const { z, ph } of zs) {
-      const u = (t * 0.35 + ph) % 1;
-      z.position.set(1.35 + u * 0.4, 0.75 + u * 1.1, Math.sin(u * 6 + ph * 5) * 0.15);
-      z.material.opacity = Math.sin(u * Math.PI) * 0.85 * (1 - ease);
-    }
-    // the "!" pops up for a moment when he wakes
-    if (bangT > 0) bangT -= dt;
-    bang.material.opacity = Math.max(0, Math.min(1, bangT * 2)) * (bangT < 1.2 ? 1 : 0);
-    bang.position.y = 1.55 + Math.max(0, bangT - 0.9) * 0.6;
-  };
-  return { obj, head, update };
 }

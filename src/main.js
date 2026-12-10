@@ -8,7 +8,7 @@ import { buildAcademy, shortDegree } from './world/academy.js';
 import { buildGate } from './world/gate.js';
 import { buildTrialForge, buildTrialHall, buildTrialDungeons, buildTrialAcademy, buildTrialGate } from './world/trials.js';
 import { Combat } from './game/combat.js';
-import { TRIALS, trialState, setTrial, trialPassed, stats, hasDagger, loadout, currentAccessory, currentReward, trialCleared, hasClaim, claimReward, accessoryForJob, currentRelic, currentSpell, spellFrom } from './game/build.js';
+import { RELICS, TRIALS, trialState, setTrial, trialPassed, stats, hasDagger, loadout, currentAccessory, currentReward, trialCleared, hasClaim, claimReward, accessoryForJob, currentRelic, currentSpell, spellFrom } from './game/build.js';
 import { Player } from './world/player.js';
 import { marker } from './world/effects.js';
 import { initInput, moveVector, take, push, setEnabled } from './game/input.js';
@@ -528,7 +528,7 @@ const handlers = {
 function promptFor(it) {
   const [kind, arg] = it.id.split(':');
   if (kind === 'skill' && hasClaim('forge')) return `${it.label} · claim a weapon`;
-  if (kind === 'project' && hasClaim('dungeons')) return `${it.label} · a relic rests here`;
+  if (kind === 'project' && hasClaim('dungeons') && RELICS[arg]) return `${it.label} · a relic rests here`;
   if ((kind === 'tome' || kind === 'cert' || kind === 'research') && hasClaim('academy') && spellFrom(it.id)) return `${it.label} · a spell waits`;
   if (kind === 'echo' && hasClaim('hall') && accessoryForJob(+arg)) return `${it.label} · a gift waits`;
   return it.label;

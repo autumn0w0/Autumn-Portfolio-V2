@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { Batch, flatMat, rng, PAL, glowTexture } from './geo.js';
 import * as P from './props.js';
 import { Fire, Ash, Mist } from './effects.js';
-import { buildAdventurer } from './player.js';
+import { makeGuardianKnight, bustFor } from './characters.js';
 
 const PLAZA = [-8, -9, 8, 6];
 const ROAD = [-1.3, PLAZA[3] - 1.5, 1.3, PLAZA[3] + 3];
@@ -173,49 +173,20 @@ export function buildGate(scene, { quality = 'high' } = {}) {
   // ---------------- the guardian ----------------
   const GX = 2.4;
   const GZ2 = GZ + 3.4;
-  const guard = buildAdventurer({ cloak: 0x2a2a36, trim: PAL.gold, leather: 0x6a6e78, boots: 0x3a3c44, pack: false, lantern: false, eyes: 0x9fd4ff });
+  const guard = makeGuardianKnight(); // model, war hammer and tower shield: characters.js
   guard.root.position.set(GX, 0, GZ2);
   guard.root.rotation.y = -0.35;
   guard.root.scale.setScalar(1.25);
-  // helmet crest, pauldrons, a spear and a shield
-  const steel = new THREE.MeshLambertMaterial({ color: 0x9aa0a8, flatShading: true });
-  const helm = new THREE.Mesh(new THREE.SphereGeometry(0.27, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.6), steel);
-  helm.position.y = 0.04;
-  guard.head.add(helm);
-  const crest = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.22, 0.4), new THREE.MeshLambertMaterial({ color: PAL.blood }));
-  crest.position.set(0, 0.3, -0.02);
-  guard.head.add(crest);
-  for (const s of [-1, 1]) {
-    const p = new THREE.Mesh(new THREE.SphereGeometry(0.17, 7, 5), steel);
-    p.position.set(s * 0.33, 0.66, 0);
-    p.scale.set(1, 0.7, 1);
-    guard.torso.add(p);
-  }
-  const spear = new THREE.Group();
-  spear.position.set(0, -0.55, 0.06);
-  guard.arms[1].add(spear);
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.6, 6), new THREE.MeshLambertMaterial({ color: 0x4a3828 }));
-  shaft.position.y = 0.55;
-  spear.add(shaft);
-  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.32, 4), steel);
-  tip.position.y = 2.0;
-  spear.add(tip);
-  const shield = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.7, 0.06), new THREE.MeshLambertMaterial({ color: 0x2f3d58, flatShading: true }));
-  shield.position.set(-0.05, -0.45, 0.15);
-  guard.arms[0].add(shield);
-  const sigil = new THREE.Mesh(new THREE.OctahedronGeometry(0.08), emissive(PAL.gold));
-  sigil.position.set(0, 0, 0.05);
-  shield.add(sigil);
   root.add(guard.root);
   colliders.push({ x: GX, z: GZ2, r: 0.6 });
   updaters.push((dt, t) => {
-    guard.arms[1].rotation.x = -0.25;
-    guard.arms[0].rotation.x = -0.5;
+    guard.arms[0].rotation.x = -0.25; // hammer hand
+    guard.arms[1].rotation.x = -0.5; // shield arm
     guard.torso.scale.y = 1 + Math.sin(t * 1.5) * 0.01;
     guard.head.rotation.y = Math.sin(t * 0.35) * 0.25;
   });
   light(GX, 2.8, GZ2 + 1.2, 0x9fd4ff, 5, 6);
-  interactables.push({ id: 'guardian', x: GX - 0.4, z: GZ2 + 1.1, r: 1.9, y: 3.2, label: 'Speak to the Guardian', bust: { obj: guard.root, on: guard.head, size: 2.1, drop: 0.22 } });
+  interactables.push({ id: 'guardian', x: GX - 0.4, z: GZ2 + 1.1, r: 1.9, y: 3.2, label: 'Speak to the Guardian', bust: bustFor('guardian', guard) });
   interactables.push({ id: 'gate', x: -0.6, z: GZ + 2.6, r: 1.6, y: 4.0, label: 'Push open the Eternal Gate' });
 
   // the road back to the camp, at the bottom

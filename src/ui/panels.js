@@ -158,13 +158,15 @@ export function projectHTML(p) {
   const list = (title, items) => (items?.length ? `<h4>${title}</h4><ul class="bullets">${items.map((x) => `<li>${x}</li>`).join('')}</ul>` : '');
   return `
     ${p.image ? `<img class="proj-shot" src="${p.image}" alt="Screenshot of ${p.title}">` : ''}
+    ${p.wip ? `<div class="wip-note"><b>Under construction</b><span>${p.status || 'Still being built.'}</span></div>` : ''}
     <p class="proj-kind">${p.kind}</p>
     <h4>Overview</h4>
     <p>${p.description}</p>
     ${para('The problem', p.problem)}
     ${para('The solution', p.solution)}
     ${p.tech?.length ? `<h4>Built with</h4><ul class="chips">${p.tech.map((t) => `<li>${t}</li>`).join('')}</ul>` : ''}
-    ${list('Key features', p.features)}
+    ${list(p.wip ? 'Working so far' : 'Key features', p.features)}
+    ${list('Still to come', p.next)}
     ${para('Challenges', p.challenges)}
     ${para('Results', p.results)}
     <div class="btn-row">${p.links.map((l, k) => ext(l.url, `${l.label} ↗`, k === 0 ? 'btn primary' : 'btn')).join('')}</div>
@@ -179,7 +181,7 @@ export function indexHTML() {
       .map(
         (p, i) => `<li>
           <span class="num">◆</span>
-          <div><b>${p.title}</b><span>${p.chamber} · ${p.kind}</span></div>
+          <div><b>${p.title}${p.wip ? ' <em class="wip-tag">Under construction</em>' : ''}</b><span>${p.chamber} · ${p.kind}</span></div>
           <button class="btn" data-act="project:${p.key}">Read</button>
         </li>`,
       )
