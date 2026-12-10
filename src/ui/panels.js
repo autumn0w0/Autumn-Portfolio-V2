@@ -1,5 +1,5 @@
 // HTML for every panel. Content comes from content.js; progress from state.js.
-import { profile, skills, experience, projects, allProjectsUrl, locations } from '../content.js';
+import { profile, skills, experience, projects, allProjectsUrl, locations, resumes } from '../content.js';
 
 import { state } from '../game/state.js';
 import { yearsOf } from '../world/hall.js';
@@ -10,10 +10,10 @@ import { icon } from './icons.js';
 const ext = (href, label, cls = '') => `<a ${cls ? `class="${cls}" ` : ''}href="${href}" target="_blank" rel="noopener">${label}</a>`;
 const L = Object.fromEntries(locations.map((l) => [l.id, l]));
 
-export function socialsHTML() {
+export function socialsHTML({ resume = true } = {}) {
   const l = profile.links;
   return `<div class="btn-row">
-    <a class="btn primary" href="${l.resume}" target="_blank" rel="noopener">Résumé</a>
+    ${resume ? `<a class="btn primary" href="${l.resume}" target="_blank" rel="noopener">Résumé</a>` : ''}
     ${ext(l.linkedin, 'LinkedIn', 'btn')}
     ${ext(l.github, 'GitHub', 'btn')}
     <a class="btn" href="mailto:${l.email}">Email</a>
@@ -122,7 +122,7 @@ function spellBox(from) {
 }
 
 function retrialNote(id) {
-  if (!TRIALS[id].slot) return `Fight ${TRIALS[id].title} again: the dragon, then Autumn. Be warned: it is harder the second time.`;
+  if (!TRIALS[id].slot) return `Fight ${TRIALS[id].title} again: the dragon, then Autumn, then Akhilesh. Be warned: it is harder the second time.`;
   const cur = currentReward(id);
   return `Want a different reward? Win ${TRIALS[id].title} again and pick anew. Be warned: it is harder the second time.${cur ? ` Your pick replaces the ${cur} you carry.` : ''}`;
 }
@@ -270,6 +270,7 @@ export function tomeHTML(i) {
     <p class="echo-years">${e.year}</p>
     <h3 class="tome-degree">${e.degree}</h3>
     <p>${e.institution}</p>
+    ${e.grade ? `<p class="tome-grade">${e.grade}</p>` : ''}
     ${e.coursework?.length ? `<h4>Coursework</h4><ul class="chips">${e.coursework.map((c) => `<li>${c}</li>`).join('')}</ul>` : ''}
     ${e.achievements?.length ? `<h4>Achievements</h4><ul class="bullets">${e.achievements.map((c) => `<li>${c}</li>`).join('')}</ul>` : ''}${spellBox(`tome:${i}`)}`;
 }
@@ -301,7 +302,7 @@ export function recordsHTML() {
     <p class="lore">Every record the Academy keeps, in one place.</p>
     <h4>Education</h4>
     <ul class="chamber-list">${p.education
-      .map((e, i) => `<li><span class="num yr-num">${e.year}</span><div><b>${e.degree}</b><span>${e.institution}</span></div><button class="btn" data-act="tome:${i}">Read</button></li>`)
+      .map((e, i) => `<li><span class="num yr-num">${e.year}</span><div><b>${e.degree}</b><span>${e.institution}${e.grade ? ` · ${e.grade}` : ''}</span></div><button class="btn" data-act="tome:${i}">Read</button></li>`)
       .join('')}</ul>
     <h4>Certifications</h4>
     <ul class="chamber-list">${p.certifications
@@ -313,6 +314,24 @@ export function recordsHTML() {
       .join('')}</ul>`;
 }
 
+// ---- the Résumé Works (camp, upper left) ----
+const resumeCards = () =>
+  `<div class="resume-grid">${resumes
+    .map(
+      (r) => `<article class="resume-card">
+        <span class="ct-k">Résumé</span>
+        <b>${r.role}</b>
+        <p>${r.blurb}</p>
+        <div class="btn-row"><a class="btn primary" href="${r.file}" target="_blank" rel="noopener">View</a><a class="btn" href="${r.file}" download>Download</a></div>
+      </article>`,
+    )
+    .join('')}</div>`;
+export function resumeShopHTML() {
+  return `
+    <p class="lore">Brass shelves hiss and click. Every drawer holds the same wanderer, pressed for a different kind of work. Take whichever one you came for.</p>
+    ${resumeCards()}`;
+}
+
 // ---- Eternal Gate ----
 export function contactHTML() {
   const l = profile.links;
@@ -322,33 +341,39 @@ export function contactHTML() {
       <a class="contact-card" href="mailto:${l.email}"><span class="ct-k">Send an email</span><b>${l.email}</b></a>
       <a class="contact-card" href="${l.linkedin}" target="_blank" rel="noopener"><span class="ct-k">Connect on LinkedIn</span><b>akhilesh-damke</b></a>
       <a class="contact-card" href="${l.github}" target="_blank" rel="noopener"><span class="ct-k">View GitHub</span><b>autumn0w0</b></a>
-      <a class="contact-card primary" href="${l.resume}" target="_blank" rel="noopener"><span class="ct-k">Download résumé</span><b>PDF</b></a>
     </div>
     <div class="btn-row"><button class="btn" data-act="copy-email">Copy email address</button></div>`;
 }
 
 export function finaleHTML(pct, ending = '') {
-  if (ending === 'secret')
-    return `
+  const l = profile.links;
+  // a few lines of story first, depending on how the final fight went
+  const story = {
+    secret: `
     <p class="lore">The leaves settle. The gate stands open, and morning comes through it.</p>
-    <p>You carried nothing out of the camp but the dagger from the fire. No blade from the forge, no spell, no relic, no keepsake. Autumn met you with all of it, every last thing this kingdom was built from, and still fell.</p>
-    <p>“I made every piece of this place,” Autumn says, kneeling in the leaves. “You beat all of it with the one thing I left lying by the fire. That’s the part I’ll remember.”</p>
-    <p>You discovered <b>${pct}%</b> of the kingdom. If you’d like to work together, or just talk about AI, games or Snorlax, here is where to find me.</p>
-    ${socialsHTML()}
-    <div class="btn-row"><button class="btn" data-act="archive">Read the whole portfolio on one page</button></div>`;
-  if (ending === 'autumn')
-    return `
-    <p class="lore">The dragon is ash, and Autumn kneels among the leaves.</p>
-    <p>“Well fought,” Autumn says. “You took the pieces I left you and made them yours. The gate is open.”</p>
-    <p>Thank you for walking through the kingdom. You discovered <b>${pct}%</b> of it. If you'd like to work together, or just talk about AI, games or Snorlax, here is where to find me.</p>
-    ${socialsHTML()}
-    <div class="btn-row"><button class="btn" data-act="archive">Read the whole portfolio on one page</button></div>`;
-  return `
-    <p class="lore">The great doors swing open. Beyond them, morning.</p>
-    <p>Thank you for walking through the kingdom. You discovered <b>${pct}%</b> of it.</p>
-    <p>If you'd like to work together, or just talk about AI, games or Snorlax, the guardian has my details.</p>
-    ${socialsHTML()}
-    <div class="btn-row"><button class="btn" data-act="archive">Read the whole portfolio on one page</button></div>`;
+    <p>You carried nothing out of the camp but the dagger from the fire. No blade from the forge, no spell, no relic, no keepsake. Akhilesh met you with all of it, every last thing this kingdom was built from, and still fell.</p>
+    <p>“I made every piece of this place,” Akhilesh says, kneeling in the leaves. “You beat all of it with the one thing I left lying by the fire. That’s the part I’ll remember.”</p>`,
+    autumn: `
+    <p class="lore">The dragon is ash, and Akhilesh kneels among the leaves.</p>
+    <p>“Well fought,” Akhilesh says. “You took the pieces I left you and made them yours. The gate is open.”</p>`,
+  }[ending] || `
+    <p class="lore">The great doors swing open. Beyond them, morning.</p>`;
+  return `${story}
+    <div class="farewell">
+      <h3>Thank you for playing my résumé${state.playerName ? `, ${state.playerName.replace(/[&<>"']/g, '')}` : ''}.</h3>
+      <p>Most portfolios get scrolled past in thirty seconds. You walked every road, read the echoes, opened the tomes and fought your way to the last door. You discovered <b>${pct}%</b> of the kingdom, and I’m genuinely grateful you stayed this long.</p>
+      <p>Everything here, from the camp and the characters to the fights, was built by hand in code. If you liked how it was made, or something in it caught your eye, I’d love to hear from you: about a role, a project, or just AI, games and Snorlax.</p>
+    </div>
+    <div class="contact-grid">
+      <a class="contact-card primary" href="mailto:${l.email}"><span class="ct-k">Send an email</span><b>${l.email}</b></a>
+      <a class="contact-card" href="${l.linkedin}" target="_blank" rel="noopener"><span class="ct-k">Connect on LinkedIn</span><b>akhilesh-damke</b></a>
+      <a class="contact-card" href="${l.github}" target="_blank" rel="noopener"><span class="ct-k">View GitHub</span><b>autumn0w0</b></a>
+    </div>
+    <div class="btn-row">
+      <button class="btn" data-act="copy-email">Copy email address</button>
+      <button class="btn" data-act="archive">Read the whole portfolio on one page</button>
+    </div>
+    <p class="farewell-sign">Until next time, traveller. The fire at the camp will keep burning.<span>— Akhilesh</span></p>`;
 }
 
 // ---- Road trials ----
@@ -449,12 +474,13 @@ export function archiveHTML() {
         'education',
         'Education',
         'The Academy of Knowledge',
-        `<ol class="arc-list">${p.education.map((e) => `<li><span class="yr">${e.year}</span><div><b>${e.degree}</b><span class="muted">${e.institution}</span></div></li>`).join('')}</ol>
+        `<ol class="arc-list">${p.education.map((e) => `<li><span class="yr">${e.year}</span><div><b>${e.degree}</b><span class="muted">${e.institution}${e.grade ? ` · ${e.grade}` : ''}</span></div></li>`).join('')}</ol>
         <h3 class="arc-h3">Certifications</h3>
         <ol class="arc-list">${p.certifications.map((c) => `<li><span class="yr">${c.year}</span><div>${ext(c.link, c.title)}<span class="muted">${c.institution}</span></div></li>`).join('')}</ol>
         <h3 class="arc-h3">Research</h3>
         <ol class="arc-list">${p.research.map((r) => `<li><span class="yr">${r.year}</span><div>${ext(r.link, r.title)}<span class="muted">${r.institution}</span></div></li>`).join('')}</ol>`,
       )}
+      ${sec('resumes', 'Résumés', 'The Résumé Works · one for each kind of role', resumeCards())}
       ${sec('contact', 'Contact', 'The Eternal Gate', `<p><a href="mailto:${p.links.email}">${p.links.email}</a></p>${socialsHTML()}`)}
       ${sec('pursuits', 'Off the clock', '', `<ul class="chips">${p.interests.map((i) => `<li>${i}</li>`).join('')}</ul><h3 class="arc-h3">Why Snorlax?</h3>${p.whySnorlax.map((t) => `<p>${t}</p>`).join('')}`)}
       <footer class="arc-foot"><button type="button" class="arc-back" data-act="close-archive">Return to the kingdom</button></footer>

@@ -81,8 +81,11 @@ export const refreshPanel = () => stack.length && renderPanels();
 let dlg = null;
 let speaker = null; // the model of whoever was just spoken to (set by main.js on interact)
 export const setSpeaker = (s) => (speaker = s || null);
-export function openDialogue({ name, title = '', lines, options = [], bust }) {
-  dlg = { name, title, lines, options, i: 0, shown: 0, typing: true };
+// lines: strings, or { text, html } where html is shown under the text once it has typed out
+// farewell: false drops the automatic Farewell button; onClose runs however the dialogue ends
+export function openDialogue({ name, title = '', lines, options = [], bust, farewell = true, onClose }) {
+  if (dlg) clearInterval(dlg.timer);
+  dlg = { name, title, lines, options, farewell, onClose, i: 0, shown: 0, typing: true };
   showBust(bust === undefined ? speaker : bust);
   speaker = null;
   dialogueOpen = true;
@@ -96,10 +99,11 @@ export function openDialogue({ name, title = '', lines, options = [], bust }) {
 
 function renderLine() {
   const el = $('#dialogue');
-  const line = dlg.lines[dlg.i];
+  const line = lineText(dlg.lines[dlg.i]);
   dlg.shown = 0;
   dlg.typing = true;
   $('.dlg-text', el).textContent = '';
+  $('.dlg-extra', el).innerHTML = '';
   $('.dlg-opts', el).innerHTML = '';
   clearInterval(dlg.timer);
   const start = performance.now();
@@ -110,17 +114,23 @@ function renderLine() {
   }, 16);
 }
 
+const lineText = (l) => (typeof l === 'string' ? l : l.text);
+
 function finishLine() {
   const el = $('#dialogue');
   clearInterval(dlg.timer);
   dlg.typing = false;
-  $('.dlg-text', el).textContent = dlg.lines[dlg.i];
+  const line = dlg.lines[dlg.i];
+  $('.dlg-text', el).textContent = lineText(line);
+  $('.dlg-extra', el).innerHTML = line.html || '';
+  $('.dlg-extra [autofocus]', el)?.focus();
   const last = dlg.i === dlg.lines.length - 1;
   const opts = last
-    ? [...dlg.options, { label: 'Farewell', act: 'dlg-close' }]
+    ? [...dlg.options, ...(dlg.farewell ? [{ label: 'Farewell', act: 'dlg-close' }] : [])]
     : [{ label: 'Continue', act: 'dlg-next', hint: 'E' }];
+  $('.dlg-opts', el).classList.toggle('choices', last && opts.some((o) => o.choice));
   $('.dlg-opts', el).innerHTML = opts
-    .map((o, k) => `<button data-act="${o.act}" class="${k === 0 ? 'first' : ''}">${o.label}${o.hint ? ` <kbd>${o.hint}</kbd>` : k === 0 ? ' <kbd>E</kbd>' : ''}</button>`)
+    .map((o, k) => `<button data-act="${o.act}" class="${k === 0 ? 'first' : ''}${o.choice ? ' choice' : ''}">${o.label}${o.hint ? ` <kbd>${o.hint}</kbd>` : k === 0 && !o.choice ? ' <kbd>E</kbd>' : ''}</button>`)
     .join('');
 }
 
@@ -140,11 +150,13 @@ export function advanceDialogue() {
 export function closeDialogue() {
   if (!dlg) return;
   clearInterval(dlg.timer);
+  const done = dlg.onClose;
   dlg = null;
   dialogueOpen = false;
   $('#dialogue').hidden = true;
   hideBust();
   notify();
+  done?.();
 }
 export const dialogueActive = () => dialogueOpen;
 
@@ -210,7 +222,6 @@ export function setLocation(name) {
 export function updateHUD() {
   const pct = Math.round(progress() * 100);
   $('#status').textContent = `${pct}% of the kingdom discovered`;
-  $('#status-fill').style.width = `${pct}%`;
   const q = activeQuest();
   const pips = QUESTS.map((qq) => `<i class="${questDone(qq) ? 'ok' : qq === q ? 'now' : ''}" title="${qq.title}"></i>`).join('');
   const el = $('#quest');
@@ -266,6 +277,13 @@ export function banner(text, sub = '', kind = '') {
   const el = $('#banner');
   el.className = kind;
   el.innerHTML = `<span class="line"></span><h1>${text}</h1>${sub ? `<p>${sub}</p>` : ''}<span class="line"></span>`;
+  // long names (a project title, say) shrink to fit on one line instead of wrapping across the screen
+  const h = $('h1', el);
+  const room = Math.min(innerWidth * 0.84, 1100);
+  if (h.scrollWidth > room) {
+    h.style.letterSpacing = '0.08em';
+    if (h.scrollWidth > room) h.style.fontSize = `${Math.max(13, (parseFloat(getComputedStyle(h).fontSize) * room) / h.scrollWidth)}px`;
+  }
   el.classList.remove('on');
   void el.offsetWidth;
   el.classList.add('on');

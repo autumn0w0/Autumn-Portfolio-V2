@@ -54,8 +54,7 @@ kbd {
 .portrait svg { width: 48px; height: 48px; margin-top: 6px; }
 .who b { display: block; font: 600 15px/1.2 var(--display); letter-spacing: 0.06em; color: var(--parch); text-shadow: 0 1px 3px #000; }
 .who span { font-size: 12.5px; color: var(--parch-dim); text-shadow: 0 1px 3px #000; }
-.status-bar { width: 150px; height: 4px; margin-top: 5px; background: rgba(0, 0, 0, 0.6); border: 1px solid rgba(198, 161, 91, 0.3); }
-.status-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--ember), var(--gold)); transition: width 0.8s; }
+.portrait.rendered img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 .hud-tr { top: 22px; right: 22px; }
 #loc-name { font: 600 13px var(--display); letter-spacing: 0.12em; text-transform: uppercase; color: var(--parch); text-shadow: 0 1px 4px #000; }
@@ -93,6 +92,9 @@ kbd {
 .hud-btn:hover { border-color: var(--gold); background: rgba(40, 32, 20, 0.85); }
 .hud-btn.small { padding: 4px 9px; font-size: 11px; }
 
+/* the world goes soft while someone is talking */
+#game canvas { transition: filter 0.35s ease; }
+body.talking #game canvas { filter: blur(5px) brightness(0.85); }
 body.talking .hud-br, body.talking .hud-bl, body.talking .hud-bc { opacity: 0; pointer-events: none; }
 .hud-br, .hud-bl { transition: opacity 0.2s; }
 
@@ -104,7 +106,7 @@ body.talking .hud-br, body.talking .hud-bl, body.talking .hud-bc { opacity: 0; p
   position: fixed; left: 0; right: 0; top: 30%; z-index: 20; pointer-events: none;
   display: flex; flex-direction: column; align-items: center; opacity: 0;
 }
-#banner h1 { margin: 6px 0 2px; font: 600 clamp(28px, 5vw, 54px)/1.1 var(--display); letter-spacing: 0.14em; text-transform: uppercase; color: #efdfb8; text-shadow: 0 0 30px rgba(215, 107, 53, 0.35), 0 2px 6px #000; }
+#banner h1 { margin: 6px 0 2px; padding: 0 4vw; white-space: nowrap; font: 600 clamp(28px, 5vw, 54px)/1.1 var(--display); letter-spacing: 0.14em; text-transform: uppercase; color: #efdfb8; text-shadow: 0 0 30px rgba(215, 107, 53, 0.35), 0 2px 6px #000; }
 #banner p { margin: 0; font: italic 16px var(--serif); color: var(--parch-dim); }
 #banner .line { width: min(520px, 70vw); height: 1px; background: linear-gradient(90deg, transparent, var(--gold), transparent); }
 #banner.on { animation: banner 3.6s ease forwards; }
@@ -335,6 +337,16 @@ body.talking .hud-br, body.talking .hud-bl, body.talking .hud-bc { opacity: 0; p
 .dlg-opts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .dlg-opts button { background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(198, 161, 91, 0.3); padding: 7px 14px; font: 600 13px var(--display); letter-spacing: 0.05em; }
 .dlg-opts button:hover, .dlg-opts button.first { border-color: var(--gold); }
+.dlg-extra:empty { display: none; }
+.dlg-extra { margin: -4px 0 14px; animation: dlgFade 0.3s ease-out; }
+.dlg-extra .intro-keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px 22px; margin: 0; padding: 0; list-style: none; font-size: 14px; color: var(--parch-dim); }
+.dlg-extra .intro-keys li { display: flex; align-items: center; gap: 8px; }
+.dlg-extra .intro-keys span { min-width: 78px; display: inline-flex; gap: 3px; flex-wrap: wrap; }
+.dlg-extra .intro-note { margin: 10px 0 0; font-size: 13px; color: var(--parch-dim); font-style: italic; }
+/* big either-or boxes (the character pick) */
+.dlg-opts.choices { justify-content: center; gap: 16px; }
+.dlg-opts button.choice { min-width: 150px; padding: 18px 26px; font-size: 17px; letter-spacing: 0.12em; text-transform: uppercase; border-color: rgba(198, 161, 91, 0.45); }
+.dlg-opts button.choice:hover, .dlg-opts button.choice:focus-visible { border-color: var(--gold); background: rgba(198, 161, 91, 0.12); color: #efdfb8; }
 .dlg-x { position: absolute; top: 8px; right: 10px; background: none; border: 0; color: var(--parch-dim); font-size: 15px; }
 
 /* ---------------- title ---------------- */
@@ -418,8 +430,7 @@ body.talking .hud-br, body.talking .hud-bl, body.talking .hud-bc { opacity: 0; p
   .portrait svg { width: 38px; height: 38px; }
   .who b { font-size: 13px; }
   .who span { font-size: 11px; }
-  .status-bar { width: 110px; }
-  .hud-br { right: 10px; left: 10px; bottom: calc(10px + var(--safe-b)); justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
+    .hud-br { right: 10px; left: 10px; bottom: calc(10px + var(--safe-b)); justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
   .hud-btn { padding: 7px 9px; font-size: 11.5px; }
   .hud-bc { bottom: calc(70px + var(--safe-b)); }
   #toasts { top: 190px; }
@@ -476,3 +487,28 @@ body.talking .hud-br, body.talking .hud-bl, body.talking .hud-bc { opacity: 0; p
 .wip-note b { font: 600 13px var(--display); letter-spacing: 0.12em; text-transform: uppercase; color: #f0c860; }
 .wip-note span { font-size: 14.5px; color: var(--parch); }
 .wip-tag { font: italic 500 12px var(--serif); color: #f0c860; margin-left: 6px; }
+
+/* a degree's grade in its tome */
+.tome-grade { color: #e8c07a; font-weight: 600; letter-spacing: 0.04em; margin-top: -0.3em; }
+
+/* the Résumé Works */
+.resume-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin-top: 10px; }
+.resume-card { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid var(--line); background: rgba(0, 0, 0, 0.3); }
+.resume-card:hover { border-color: var(--gold); }
+.resume-card .ct-k { font: 600 11px var(--display); letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); }
+.resume-card b { font: 600 17px var(--display); color: var(--parch); }
+.resume-card p { margin: 2px 0 0; color: var(--parch-dim); font-size: 13px; }
+.resume-card .btn-row { margin-top: auto; padding-top: 8px; }
+
+/* the farewell at the end of the game */
+.farewell { margin: 18px 0 14px; padding: 16px 18px; border-left: 2px solid var(--gold); background: rgba(198, 161, 91, 0.07); }
+.farewell h3 { margin: 0 0 8px; font: 600 20px var(--display); letter-spacing: 0.04em; color: #fff3d6; }
+.farewell p { margin: 0 0 8px; }
+.farewell p:last-child { margin-bottom: 0; }
+.farewell-sign { margin: 18px 0 0; text-align: center; font-style: italic; color: var(--parch-dim); }
+.farewell-sign span { display: block; margin-top: 4px; font: 600 13px var(--display); letter-spacing: 0.14em; color: var(--gold); font-style: normal; }
+
+/* the name box in Sir Wade's intro */
+.name-form { margin: 4px 0 0; }
+.name-form input { width: min(320px, 100%); padding: 10px 12px; font: 500 16px var(--display); letter-spacing: 0.04em; color: var(--parch); background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(198, 161, 91, 0.5); outline: none; }
+.name-form input:focus { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(198, 161, 91, 0.2); }

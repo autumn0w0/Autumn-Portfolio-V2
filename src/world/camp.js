@@ -113,7 +113,7 @@ export function buildCamp(scene, { quality = 'high' } = {}) {
     if (r < 1.7) tmp.lerp(cAsh, 0.85);
     // trampled earth in the training yard
     tmp.lerp(n2 > 0.5 ? cDirt2 : cDirt, 1 - THREE.MathUtils.smoothstep(yardE(cx, cz), 0.75, 1.15 + n2 * 0.3));
-    // sand, water, kitchen earth and arcade floor in the clearings
+    // sand, water and kitchen earth in the clearings
     zoneColor(cx, cz, tmp, n2);
     const k = 0.92 + rand() * 0.16;
     for (let j = 0; j < 3; j++) {
@@ -229,9 +229,47 @@ export function buildCamp(scene, { quality = 'high' } = {}) {
   {
     const q = at(-8.8, -0.7);
     const anky = makeAnkylosaurus(() => life.player);
-    anky.obj.position.set(q.x, Math.max(0, heightAt(q.x, q.z)), q.z);
+    const ground = Math.max(0, heightAt(q.x, q.z));
+    anky.obj.position.set(q.x, ground + 0.08, q.z); // up on his straw bed
     anky.obj.rotation.y = Math.atan2(q.z, -q.x); // his head (+x) points at the bonfire at the centre
     scene.add(anky.obj);
+
+    // his straw bed: a low oval mound of hay under him, loose straws on top and poking out of the edge
+    {
+      const hay = rng(1907); // its own random stream, so the rest of the camp's scatter doesn't move
+      const yaw = anky.obj.rotation.y;
+      const up = new THREE.Vector3(0, 1, 0);
+      const W = (lx, lz) => new THREE.Vector3(lx, 0, lz).applyAxisAngle(up, yaw).add(new THREE.Vector3(q.x, 0, q.z));
+      const STRAW = [0xc9a24a, 0xd8b45a, 0xb08a38, 0xe2c46e, 0x9a7a34];
+      const BX = -0.25; // centre of the bed along his body (he is longer towards the tail)
+      const RX = 2.0; // half length
+      const RZ = 1.25; // half width
+      const c = W(BX, 0);
+      b.add(new THREE.CylinderGeometry(1, 1.12, 0.1, 16), 0xb8923e, { pos: [c.x, ground + 0.05, c.z], rot: [0, yaw, 0], scale: [RX, 1, RZ], jitter: 0.12 });
+      b.add(new THREE.CylinderGeometry(0.82, 1, 0.06, 16), 0xcaa24c, { pos: [c.x, ground + 0.12, c.z], rot: [0, yaw, 0], scale: [RX, 1, RZ], jitter: 0.14 });
+      // loose straws lying on the bed
+      for (let i = 0; i < 90; i++) {
+        const a = hay() * Math.PI * 2;
+        const r = Math.sqrt(hay()) * 0.95;
+        const p = W(BX + Math.cos(a) * r * RX, Math.sin(a) * r * RZ);
+        b.add(new THREE.BoxGeometry(0.42 + hay() * 0.3, 0.018, 0.035), STRAW[i % STRAW.length], {
+          pos: [p.x, ground + 0.15 + hay() * 0.02, p.z],
+          rot: [0, hay() * Math.PI, (hay() - 0.5) * 0.15],
+          jitter: 0.1,
+        });
+      }
+      // loose straws spilling over the rim, lying in every direction
+      for (let i = 0; i < 40; i++) {
+        const a = hay() * Math.PI * 2;
+        const r = 0.9 + hay() * 0.22;
+        const p = W(BX + Math.cos(a) * RX * r, Math.sin(a) * RZ * r);
+        b.add(new THREE.BoxGeometry(0.3 + hay() * 0.3, 0.018, 0.032), STRAW[(i * 3) % STRAW.length], {
+          pos: [p.x, ground + 0.05 + hay() * 0.05, p.z],
+          rot: [0, hay() * Math.PI, (hay() - 0.5) * 0.25],
+          jitter: 0.1,
+        });
+      }
+    }
     updaters.push(anky.update);
     // colliders along his body
     const fwd = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), anky.obj.rotation.y);
@@ -249,11 +287,6 @@ export function buildCamp(scene, { quality = 'high' } = {}) {
   }
 
   // (The tent and bedrolls moved to the camp kitchen, lower right: see campLife.js.)
-
-  // Noticeboard beside the north road
-  const nb = at(-3.7, 4.3);
-  addCol(P.noticeboard(b, nb.x, nb.z, faceScreen(0.3, -1)));
-  interactables.push({ id: 'noticeboard', x: nb.x, z: nb.z, r: 2.1, y: 2.9, label: 'Read the noticeboard' });
 
   // Ruins
   const ruin = (sx, sy, h, broken) => {
@@ -275,7 +308,7 @@ export function buildCamp(scene, { quality = 'high' } = {}) {
     P.slab(b, p.x, p.z, 1, rand);
   });
 
-  // Hidden note, tucked by the old wall out west, past the volleyball court
+  // Hidden note, tucked by the old wall out west, past the Résumé Works
   const note = at(-12.4, 8.4);
   const noteMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.3), new THREE.MeshLambertMaterial({ color: PAL.parchment, side: THREE.DoubleSide }));
   noteMesh.rotation.set(-Math.PI / 2, 0, 0.6);

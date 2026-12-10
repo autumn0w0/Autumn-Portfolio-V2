@@ -69,8 +69,8 @@ export const ACHIEVEMENTS = [
   { id: 'archivist', title: 'The Archivist', req: 'Discover education' },
   { id: 'final-flame', title: 'The Final Flame', req: 'Visit the Eternal Gate' },
   { id: 'legend', title: 'The Forgotten Legend', req: 'Discover everything' },
-  { id: 'autumn', title: 'Autumn Falls', req: 'Defeat the dragon and Autumn at the Eternal Gate' },
-  { id: 'ember', title: 'Nothing but the Ember', req: 'Secret: defeat Autumn with only the dagger from the fire' },
+  { id: 'autumn', title: 'Akhilesh Falls', req: 'Defeat the dragon, Autumn and Akhilesh at the Eternal Gate' },
+  { id: 'ember', title: 'Nothing but the Ember', req: 'Secret: defeat Akhilesh with only the dagger from the fire' },
 ];
 
 function load() {

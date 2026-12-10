@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Batch, flatMat, rng, glowTexture } from './geo.js';
 import { Fire, Ash, Mist } from './effects.js';
 import { Player } from './player.js';
-import { LOOKS } from './characters.js';
+import { buildAkhilesh, buildAutumn, makeTwinDragon, bustFor } from './characters.js';
 import { GEAR, SPELLS, autumnArsenal } from '../game/build.js';
 
 const inRect = (x, z, r, pad = 0) => x > r[0] + pad && x < r[2] - pad && z > r[1] + pad && z < r[3] - pad;
@@ -1160,12 +1160,14 @@ export function buildTrialAcademy(scene, { quality = 'high' } = {}) {
 }
 
 
-// ---------------- The Last Watch (Gate road): the dragon, then Autumn ----------------
-// Phase 1: a dragon at the far end of a moonlit terrace. It breathes fire only along rows and
+// ---------------- The Last Watch (Gate road): the dragon, Autumn, then Akhilesh ----------------
+// Stage 1: a dragon at the far end of a moonlit terrace. It breathes fire only along rows and
 // columns (glowing red first), rains fireballs, summons ember spawn, and now and then lowers
 // its head to the ground: strike it then for double damage. Below half health it is enraged.
-// Phase 2: Autumn, who fights with every weapon, spell, relic and accessory you did not choose.
-// With nothing but the dagger from the fire, Autumn has all of it (the secret ending).
+// Stage 2: Autumn, the masked wanderer from the bonfire. A plain fight: twin daggers, black magic
+// and glowing green skulls that home in on you. When he falls he tells you who he really is.
+// Stage 3: Akhilesh, who fights with every weapon, spell, relic and accessory you did not choose.
+// With nothing but the dagger from the fire, Akhilesh has all of it (the secret ending).
 export function buildTrialGate(scene, { quality = 'high' } = {}) {
   const rand = rng(909);
   const b = new Batch(99);
@@ -1233,77 +1235,20 @@ export function buildTrialGate(scene, { quality = 'high' } = {}) {
   const dragon = new THREE.Group();
   dragon.position.set(0, 0, AZ0 - 5.2);
   root.add(dragon);
-  // grey scales (the builder's favourite colour); only its eyes and fire burn
-  const scale = lam(0x6e6e74);
-  const belly = lam(0xa4a4aa);
-  const horn = lam(0x2c2c30);
-  const wingM = new THREE.MeshLambertMaterial({ color: 0x45454b, side: THREE.DoubleSide, flatShading: true, emissive: 0x000000 });
-  const eyeM = new THREE.MeshBasicMaterial({ color: 0xffd04a, toneMapped: false });
-  const dmats = [scale, belly, horn, wingM];
-  const put = (parent, geo, m, x, y, z) => {
-    const o = new THREE.Mesh(geo, m);
-    o.position.set(x, y, z);
-    o.castShadow = true;
-    parent.add(o);
-    return o;
-  };
-  const torso = put(dragon, new THREE.DodecahedronGeometry(1, 0), scale, 0, 2.6, 0);
-  torso.scale.set(3.0, 2.2, 3.6);
-  put(dragon, new THREE.DodecahedronGeometry(1, 0), belly, 0, 2.0, 1.4).scale.set(2.2, 1.6, 2.4);
-  for (const s of [-1, 1]) {
-    const leg = put(dragon, new THREE.BoxGeometry(0.9, 2.4, 0.9), scale, s * 2.4, 1.1, 2.0);
-    leg.rotation.x = 0.3;
-    for (let k = -1; k <= 1; k++) put(dragon, new THREE.ConeGeometry(0.12, 0.5, 4), horn, s * 2.4 + k * 0.28, 0.15, 2.7).rotation.x = Math.PI / 2;
-    put(dragon, new THREE.BoxGeometry(1.0, 2.2, 1.0), scale, s * 2.2, 1.0, -2.2);
-  }
-  // wings
-  const wings = [-1, 1].map((s) => {
-    const pivot = new THREE.Group();
-    pivot.position.set(s * 2.2, 4.0, -0.4);
-    dragon.add(pivot);
-    const sh = new THREE.Shape();
-    sh.moveTo(0, 0);
-    sh.lineTo(7.5, 2.8);
-    sh.lineTo(6.2, 0.2);
-    sh.lineTo(7.0, -1.6);
-    sh.lineTo(4.6, -1.2);
-    sh.lineTo(4.4, -3.0);
-    sh.lineTo(2.2, -1.6);
-    sh.lineTo(0, -1.4);
-    const w = new THREE.Mesh(new THREE.ShapeGeometry(sh), wingM);
-    w.scale.x = s;
-    w.rotation.x = -Math.PI / 2 + 0.5;
-    w.castShadow = true;
-    pivot.add(w);
-    return pivot;
-  });
-  // tail
-  for (let k = 0; k < 6; k++) put(dragon, new THREE.DodecahedronGeometry(0.9 - k * 0.12, 0), scale, Math.sin(k * 0.7) * 0.8, 1.8 - k * 0.2, -3.2 - k * 1.1);
-  // neck and head
-  const NECK = 5;
-  const neck = [];
-  for (let k = 0; k < NECK; k++) neck.push(put(dragon, new THREE.DodecahedronGeometry(0.75 - k * 0.05, 0), scale, 0, 0, 0));
-  const head = new THREE.Group();
-  dragon.add(head);
-  put(head, new THREE.BoxGeometry(1.3, 1.0, 1.6), scale, 0, 0, 0);
-  const snout = put(head, new THREE.BoxGeometry(0.9, 0.6, 1.3), scale, 0, -0.1, 1.3);
-  const jaw = new THREE.Group();
-  jaw.position.set(0, -0.4, 0.4);
-  head.add(jaw);
-  put(jaw, new THREE.BoxGeometry(0.85, 0.25, 1.9), belly, 0, 0, 0.9);
-  for (const s of [-1, 1]) {
-    put(head, new THREE.ConeGeometry(0.16, 1.2, 5), horn, s * 0.45, 0.7, -0.6).rotation.x = -0.9;
-    put(head, new THREE.BoxGeometry(0.2, 0.12, 0.05), eyeM, s * 0.42, 0.22, 0.81).castShadow = false;
-  }
-  const mouthGlow = new THREE.PointLight(0xff8a3d, 0, 8, 1.6);
-  mouthGlow.position.set(0, -0.2, 1.8);
-  head.add(mouthGlow);
-  void snout;
+  // the Twin Dragon (characters.js): a black fire head and a grey ice head on one armoured body
+  const D = makeTwinDragon();
+  dragon.add(D.root);
+  const { torso, wings, heads } = D;
+  const dmats = D.mats;
+  // where each head sits relative to the shared head point (up, and lowered to the ground), and
+  // where each neck leaves the shoulders: [fire (on its right), ice (on its left)]
+  const OFF_UP = [new THREE.Vector3(-1.7, 0.6, 0.8), new THREE.Vector3(1.4, 1.6, 0.2)];
+  const OFF_DOWN = [new THREE.Vector3(-1.1, 0, 0), new THREE.Vector3(1.1, 0.15, -0.3)];
+  const NECK_BASES = [new THREE.Vector3(-0.8, 3.4, 1.6), new THREE.Vector3(0.8, 3.6, 1.4)];
   const HEAD_UP = new THREE.Vector3(0, 4.6, 2.6);
   const HEAD_DOWN = new THREE.Vector3(0, 1.1, 5.6);
   let headK = 0; // 0 up, 1 lowered
   const headPos = new THREE.Vector3();
-  const NECK_BASE = new THREE.Vector3(0, 3.6, 2.2);
 
   // ---- strips, circles and cones: telegraphs and fire ----
   const fx = [];
@@ -1342,8 +1287,10 @@ export function buildTrialGate(scene, { quality = 'high' } = {}) {
   ];
 
   // ================= Autumn =================
-  let autumn = null; // the avatar (a Player body in autumn colours)
+  let autumn = null; // stage 3: Akhilesh's body (a Player built with buildAkhilesh)
   let A = null; // its fighting state
+  let shade = null; // stage 2: Autumn's body (a Player built with buildAutumn)
+  let S2 = null; // and his fighting state
   const leaves = [];
 
   const PR = 0.32;
@@ -1414,6 +1361,10 @@ export function buildTrialGate(scene, { quality = 'high' } = {}) {
       if (autumn) scene.remove(autumn.obj);
       autumn = null;
       A = null;
+      if (shade) scene.remove(shade.obj);
+      shade = null;
+      S2 = null;
+      this.au = null;
       // a fresh dragon every attempt (dying to Autumn used to leave it sunk and hidden)
       this.drakeDown = false;
       this.fallT = 0;
@@ -1515,23 +1466,221 @@ export function buildTrialGate(scene, { quality = 'high' } = {}) {
       }
     },
 
-    // ---------------- phase 2: Autumn ----------------
+    // ---------------- stage 2: Autumn ----------------
     startAutumn() {
       const c = this.combat;
-      const ar = this.arsenal;
       this.phase = 'autumn';
-      // a moment's warmth between the fights
-      c.heal(99);
-      // Autumn in grey (the builder's favourite), with silver trim and amber eyes
-      autumn = new Player(scene, LOOKS.akhilesh);
+      c.heal(99); // a moment's warmth between the fights
+      shade = new Player(scene, buildAutumn);
       const w = toWorld(0, AZ0 + 1.5);
+      shade.place(w.x, w.z, Math.atan2(Math.SQRT1_2, Math.SQRT1_2));
+      shade.setLoadout({ type: 'Twin Daggers', color: 0x9a6aff });
+      const mats = [];
+      shade.obj.traverse((m) => m.material?.emissive && mats.push(m.material));
+      S2 = { atkT: 1.6, magicT: 3.2, skullT: 5.5, novaT: 2.5, blinkT: 4, mode: 'move', strafe: 1 };
+      this.au = c.addBoss({
+        x: w.x,
+        z: w.z,
+        obj: shade.obj,
+        mats,
+        color: 0x9a6aff,
+        hp: this.hard ? 42 : 32,
+        r: 0.5,
+        contact: 0,
+        kbMul: 0.4,
+        keepBody: true,
+        think() {},
+      });
+      this.emit('banner', { text: 'Autumn', sub: 'The masked one from the fire' });
+      ['Autumn: “You made it.”', 'Autumn: “Show me.”'].forEach((l, i) =>
+        setTimeout(() => this.state === 'run' && this.phase === 'autumn' && this.emit('say', l), 1400 + i * 2400),
+      );
+    },
+
+    autumnBasicAI(dt, t) {
+      const c = this.combat;
+      const e = this.au;
+      const p = c.player.obj.position;
+      const dx = p.x - e.x;
+      const dz = p.z - e.z;
+      const d = Math.hypot(dx, dz) || 1;
+      const nx = dx / d;
+      const nz = dz / d;
+      const fast = this.hard ? 0.8 : 1;
+      // keep close with the daggers, circling a little
+      let mx = 0;
+      let mz = 0;
+      if (S2.mode === 'move') {
+        if (d > 1.7) {
+          mx = nx;
+          mz = nz;
+        } else {
+          if (Math.random() < dt * 0.5) S2.strafe *= -1;
+          mx = -nz * 0.7 * S2.strafe;
+          mz = nx * 0.7 * S2.strafe;
+        }
+      }
+      const dir = new THREE.Vector3(mx, 0, mz);
+      if (e.stun > 0) dir.set(0, 0, 0);
+      shade.update(dt, dir.multiplyScalar(S2.mode === 'move' ? 0.7 : 0), false, walkable);
+      e.x = shade.obj.position.x;
+      e.z = shade.obj.position.z;
+      if (S2.mode !== 'move' || d < 3) {
+        shade.heading = Math.atan2(nx, nz);
+        shade.obj.rotation.y = shade.heading;
+      }
+      // dark wisps trail him
+      if (Math.random() < dt * 6) c.bursts.emit(e.x + (Math.random() - 0.5), 1.4, e.z + (Math.random() - 0.5), Math.random() < 0.5 ? 0x5a2a9a : 0x3aff6a, 1, 0.5);
+      if (e.stun > 0) return;
+
+      // a shadow step when you run from him
+      S2.blinkT -= dt;
+      if (S2.blinkT <= 0 && S2.mode === 'move' && d > 6) {
+        S2.blinkT = 5 * fast;
+        const k = d - 1.8;
+        const tx = e.x + nx * k;
+        const tz = e.z + nz * k;
+        if (walkable(tx, tz)) {
+          c.bursts.emit(e.x, 0.8, e.z, 0x5a2a9a, 18, 2);
+          shade.obj.position.x = e.x = tx;
+          shade.obj.position.z = e.z = tz;
+          c.bursts.emit(e.x, 0.8, e.z, 0x5a2a9a, 18, 2);
+        }
+      }
+
+      // glowing green skulls that hunt you down
+      S2.skullT -= dt;
+      if (S2.skullT <= 0 && S2.mode === 'move') {
+        S2.skullT = 6.5 * fast;
+        shade.strike('cast');
+        c.bursts.emit(e.x, 1.6, e.z, 0x3aff6a, 20, 2);
+        for (const a of [-0.7, 0, 0.7]) {
+          const v = new THREE.Vector3(nx, 0, nz).applyAxisAngle(new THREE.Vector3(0, 1, 0), a);
+          c.fire({ x: e.x, z: e.z }, v, { shape: 'skull', color: 0x3aff6a, speed: this.hard ? 5 : 4.3, range: 18, dmg: 1, homing: true }, 'enemy');
+        }
+        this.emit('say', 'Autumn calls up the green skulls.');
+        return;
+      }
+
+      // black magic: a fan of dark bolts from range, a burst of shadow up close
+      S2.magicT -= dt;
+      if (S2.magicT <= 0 && S2.mode === 'move' && d > 3.2) {
+        S2.magicT = 4.2 * fast;
+        shade.strike('cast');
+        for (let k = 0; k < 5; k++) {
+          const v = new THREE.Vector3(nx, 0, nz).applyAxisAngle(new THREE.Vector3(0, 1, 0), (k - 2) * 0.22);
+          c.fire({ x: e.x, z: e.z }, v, { color: 0x8a4aff, speed: 8, range: 13, dmg: 1 }, 'enemy');
+        }
+        return;
+      }
+      S2.novaT -= dt;
+      if (S2.novaT <= 0 && S2.mode === 'move' && d < 2.6) {
+        S2.novaT = 5 * fast;
+        shade.strike('cast');
+        tele(worldCircle(e.x, e.z, 2.8, 0x5a2a9a, 0.25), 0.75, { kind: 'nova', x: e.x, z: e.z });
+        S2.mode = 'cast';
+        S2.castT = 0.75;
+        return;
+      }
+      if (S2.mode === 'cast') {
+        S2.castT -= dt;
+        if (S2.castT <= 0) S2.mode = 'move';
+        return;
+      }
+
+      // the twin daggers: a quick double stab, with a warning on the ground first
+      S2.atkT -= dt;
+      if (S2.mode === 'move' && S2.atkT <= 0 && d < 2.3) {
+        S2.mode = 'wind';
+        S2.windT = 0.45;
+        S2.dir = { x: nx, z: nz };
+        S2.warn = tele(worldCone(e.x, e.z, nx, nz, 2.0, 100, 0x8a4aff, 0.22), S2.windT);
+      }
+      if (S2.mode === 'wind') {
+        S2.windT -= dt;
+        if (S2.windT <= 0) {
+          S2.mode = 'move';
+          S2.atkT = 1.4 * fast;
+          const f = S2.dir;
+          const stab = () => {
+            if (this.state !== 'run' || !this.au || this.au.dead || this.phase !== 'autumn') return;
+            shade.strike('stab');
+            const qx = p.x - e.x;
+            const qz = p.z - e.z;
+            const qd = Math.hypot(qx, qz) || 1;
+            const ang = Math.acos(Math.max(-1, Math.min(1, (qx * f.x + qz * f.z) / qd)));
+            if (qd < 2.25 && ang < THREE.MathUtils.degToRad(50)) c.hurt(1, e.x, e.z);
+          };
+          stab();
+          setTimeout(stab, 160);
+        }
+      }
+    },
+
+    // Autumn is down: he tells you who he is, then rises as Akhilesh
+    autumnFalls() {
+      const c = this.combat;
+      this.phase = 'talk';
+      for (const m of c.enemies) if (!m.dead && m !== this.au) c.hit(m, 999, 0, 0, 0);
+      c.shots.forEach((s) => s.owner !== 'player' && (s.life = 0));
+      for (const f of fx) remove(f.mesh);
+      fx.length = 0;
+      this.emit('boss', null);
+      shade.rig.legs.forEach((l) => (l.rotation.x = -1.2));
+      shade.obj.position.y = -0.3;
+      const run = this.run;
+      setTimeout(() => {
+        if (this.state !== 'run' || this.run !== run) return;
+        this.emit('talk', {
+          name: 'Autumn',
+          title: 'Kneeling in the leaves',
+          bust: bustFor('autumn', shade.rig),
+          lines: [
+            'Not bad, kid.',
+            'Everyone in that camp thinks they’re stuck here.',
+            'They’re right. I’ve kept them captive in my portfolio.',
+            'Autumn’s just my handle. The name’s Akhilesh. I built all of this.',
+            'Every road, every trial, every piece of gear you passed on. I kept the leftovers.',
+            'Let’s see how you do against them.',
+          ],
+          options: [{ label: 'Raise your weapon', act: 'dlg-close' }],
+          onClose: () => this.state === 'run' && this.run === run && this.phase === 'talk' && this.rise(),
+        });
+      }, 1600);
+    },
+
+    // Autumn's body burns away in fire and ice, and Akhilesh stands where he knelt
+    rise() {
+      const c = this.combat;
+      const x = this.au.x;
+      const z = this.au.z;
+      c.bursts.emit(x, 1, z, 0xff8a3d, 40, 4);
+      c.bursts.emit(x, 1.4, z, 0x8fd8ff, 40, 4);
+      c.ringFx({ x, z }, 3, 0xff8a3d);
+      c.shake = Math.max(c.shake, 0.5);
+      scene.remove(shade.obj);
+      shade = null;
+      S2 = null;
+      this.startAkhilesh(x, z);
+    },
+
+    // ---------------- stage 3: Akhilesh ----------------
+    startAkhilesh(x0, z0) {
+      const c = this.combat;
+      const ar = this.arsenal;
+      this.phase = 'akhilesh';
+      c.heal(99);
+      // Akhilesh (the crowned knight, buildAkhilesh), with his fire and ice spirits behind him
+      autumn = new Player(scene, buildAkhilesh);
+      const w = x0 === undefined ? toWorld(0, AZ0 + 1.5) : { x: x0, z: z0 };
       autumn.place(w.x, w.z, Math.atan2(Math.SQRT1_2, Math.SQRT1_2));
       const mats = [];
       autumn.obj.traverse((m) => m.material?.emissive && mats.push(m.material));
       // what the accessories give Autumn
       const acc = new Set(ar.accessories.map((a) => a.key));
       const keepsakes = ar.accessories.filter((a) => a.key.startsWith('org-')).length;
-      const hp = Math.round(((this.hard ? 60 : 45) + (acc.has('katalyse') ? 12 : 0) + keepsakes * 5) * (ar.unarmed ? 1.15 : 1));
+      // buffed for the last stage: more health and a quicker hand than Autumn ever had
+      const hp = Math.round(((this.hard ? 60 : 45) + (acc.has('katalyse') ? 12 : 0) + keepsakes * 5) * (ar.unarmed ? 1.15 : 1) * 1.3);
       A = {
         acc,
         weapons: ar.weapons.length ? ar.weapons : ['Longsword'],
@@ -1551,7 +1700,7 @@ export function buildTrialGate(scene, { quality = 'high' } = {}) {
         vials: acc.size >= 0 && ar.relics.includes('pneumonia') ? 2 : 0,
         familiars: [],
         zones: [],
-        rate: acc.has('iitb') ? 1.2 : 1,
+        rate: (acc.has('iitb') ? 1.2 : 1) * 1.15,
         crit: acc.has('whiteshadows') ? 0.2 : 0,
         reach: acc.has('gdsc') ? 1.2 : 1,
       };
@@ -1567,7 +1716,7 @@ export function buildTrialGate(scene, { quality = 'high' } = {}) {
         kbMul: 0.25,
         keepBody: true,
         lastStand: acc.has('marvel'),
-        onSave: () => this.emit('say', 'Autumn: “Not yet.”'),
+        onSave: () => this.emit('say', 'Akhilesh: “Not yet.”'),
         think() {},
         onHit: (d) => {
           if (A.parryT > 0) {
@@ -1586,9 +1735,9 @@ export function buildTrialGate(scene, { quality = 'high' } = {}) {
       });
       this.swapWeapon();
       const lines = ar.unarmed
-        ? ['Autumn: “Nothing but the dagger from the fire?”', 'Autumn: “Then I’ll show you everything.”']
-        : ['Autumn: “So you came through all of it.”', `Autumn: “Let’s see what you made of my work. I’ll use the rest.”`];
-      this.emit('banner', { text: 'Autumn', sub: ar.unarmed ? 'Every weapon. Every spell. Everything.' : 'The one who built this kingdom' });
+        ? ['Akhilesh: “Just the dagger?”', 'Akhilesh: “Then you get everything.”']
+        : ['Akhilesh: “You picked your pieces.”', `Akhilesh: “I’ll use the rest.”`];
+      this.emit('banner', { text: 'Akhilesh', sub: ar.unarmed ? 'Every weapon. Every spell. Everything.' : 'The one who built this kingdom' });
       lines.forEach((l, i) => setTimeout(() => this.state === 'run' && this.emit('say', l), 1400 + i * 2200));
     },
 
@@ -1641,7 +1790,7 @@ export function buildTrialGate(scene, { quality = 'high' } = {}) {
       A.swapT -= dt;
       if (A.swapT <= 0 && A.mode === 'move') {
         this.swapWeapon();
-        this.emit('say', `Autumn draws the ${A.weapon === 'Twin Daggers' ? 'twin daggers' : A.weapon.toLowerCase()}.`);
+        this.emit('say', `Akhilesh draws the ${A.weapon === 'Twin Daggers' ? 'twin daggers' : A.weapon.toLowerCase()}.`);
       }
 
       // movement
@@ -1694,7 +1843,7 @@ export function buildTrialGate(scene, { quality = 'high' } = {}) {
           A.relicT = 9 / A.rate;
           if (r === 'rala') {
             A.parryT = 1.3;
-            this.emit('say', 'Autumn raises the Duelist’s Mirror.');
+            this.emit('say', 'Akhilesh raises the Duelist’s Mirror.');
           } else if (r === 'pulseboard') {
             const ring = worldCircle(e.x, e.z, 3.6, 0xffc070, 0.15);
             tele(ring, 0.55, { kind: 'pulse', x: e.x, z: e.z });
@@ -1702,7 +1851,7 @@ export function buildTrialGate(scene, { quality = 'high' } = {}) {
             A.vials--;
             e.hp = Math.min(e.maxHp, e.hp + Math.round(e.maxHp * 0.2));
             c.bursts.emit(e.x, 1.2, e.z, 0x8fe3b0, 30, 2.5);
-            this.emit('say', 'Autumn drinks from the Healer’s Vial.');
+            this.emit('say', 'Akhilesh drinks from the Healer’s Vial.');
           }
         } else A.relicT = 1;
       }
@@ -1781,7 +1930,7 @@ export function buildTrialGate(scene, { quality = 'high' } = {}) {
       const p = c.player.obj.position;
       const sp = SPELLS[key];
       autumn.strike('cast');
-      this.emit('say', `Autumn casts ${sp.name}.`);
+      this.emit('say', `Akhilesh casts ${sp.name}.`);
       if (key === 'arc' || key === 'stream') {
         // a line towards where you stand, then lightning or a beam along it
         const len = key === 'stream' ? 10 : Math.min(9, d + 1);
@@ -1884,7 +2033,7 @@ export function buildTrialGate(scene, { quality = 'high' } = {}) {
           for (const m of c.enemies) if (!m.dead) c.hit(m, 999, 0, 0, 0);
           c.shots.forEach((s) => s.owner !== 'player' && (s.life = 0));
           this.emit('boss', null);
-          this.emit('banner', { text: 'The dragon falls', sub: 'But someone waits behind it' });
+          this.emit('banner', { text: 'The dragon falls', sub: 'Someone steps out from behind it' });
           c.shake = 0.6;
           this.fallT = 0;
           const run = this.run;
@@ -1892,13 +2041,18 @@ export function buildTrialGate(scene, { quality = 'high' } = {}) {
         }
       } else if (this.phase === 'autumn' && this.au) {
         const e = this.au;
+        if (!e.dead) this.autumnBasicAI(dt, t);
+        this.emit('boss', { name: 'Autumn', hp: Math.max(0, e.hp), max: e.maxHp, sub: 'The masked one from the fire' });
+        if (e.dead) this.autumnFalls();
+      } else if (this.phase === 'akhilesh' && this.au) {
+        const e = this.au;
         if (!e.dead) this.autumnAI(dt, t);
-        this.emit('boss', { name: 'Autumn', hp: Math.max(0, e.hp), max: e.maxHp, sub: `wields the ${A.weapon.toLowerCase()}${A.ward > 0 ? ' · warded' : ''}${A.parryT > 0 ? ' · mirror raised' : ''}`, enraged: this.arsenal.unarmed });
+        this.emit('boss', { name: 'Akhilesh', hp: Math.max(0, e.hp), max: e.maxHp, sub: `wields the ${A.weapon.toLowerCase()}${A.ward > 0 ? ' · warded' : ''}${A.parryT > 0 ? ' · mirror raised' : ''}`, enraged: this.arsenal.unarmed });
         // autumn leaves drift round
         if (Math.random() < dt * 8) c.bursts.emit(e.x + (Math.random() - 0.5) * 2, 2.5, e.z + (Math.random() - 0.5) * 2, [0xd76b35, 0xf0b45a, 0xa8301e][Math.floor(Math.random() * 3)], 1, 0.6);
         if (e.dead && this.state === 'run') {
           this.state = 'won';
-          // Autumn kneels
+          // Akhilesh kneels
           autumn.rig.legs.forEach((l) => (l.rotation.x = -1.2));
           autumn.obj.position.y = -0.3;
           for (const m of c.enemies) if (!m.dead) c.hit(m, 999, 0, 0, 0);
@@ -2000,6 +2154,16 @@ export function buildTrialGate(scene, { quality = 'high' } = {}) {
           }
         } else if (f.kind === 'serpent') {
           c.serpent({ x: f.x, z: f.z }, new THREE.Vector3(f.fx, 0, f.fz), f.color, 'enemy');
+        } else if (f.kind === 'nova') {
+          // Autumn's burst of shadow
+          c.ringFx({ x: f.x, z: f.z }, 2.8, 0x8a4aff);
+          c.bursts.emit(f.x, 0.6, f.z, 0x5a2a9a, 34, 4.5);
+          c.shake = Math.max(c.shake, 0.22);
+          const dd = Math.hypot(p.x - f.x, p.z - f.z);
+          if (dd < 2.9) {
+            c.hurt(1, f.x, f.z);
+            c.push(p, ((p.x - f.x) / (dd || 1)) * 2, ((p.z - f.z) / (dd || 1)) * 2);
+          }
         } else if (f.kind === 'pulse') {
           c.bursts.emit(f.x, 0.6, f.z, 0xffc070, 30, 5);
           c.shake = Math.max(c.shake, 0.2);
@@ -2034,20 +2198,27 @@ export function buildTrialGate(scene, { quality = 'high' } = {}) {
   updaters.push((dt, t) => {
     const hl = HEAD_UP.clone().lerp(HEAD_DOWN, headK);
     headPos.copy(hl);
-    head.position.copy(hl);
     const pl = trial.combat ? toLocal(trial.combat.player.x, trial.combat.player.z) : { x: 0, z: 0 };
-    head.rotation.y = THREE.MathUtils.clamp(Math.atan2(pl.x, pl.z - dragon.position.z - hl.z) * 0.6, -0.8, 0.8);
-    head.rotation.x = headK * 0.5 + Math.sin(t * 1.3) * 0.05;
-    for (let k = 0; k < NECK; k++) {
-      const u = (k + 1) / (NECK + 1);
-      neck[k].position.lerpVectors(NECK_BASE, hl, u);
-      neck[k].position.y += Math.sin(u * Math.PI) * 0.8 * (1 - headK);
-    }
     const breathing = strips.length > 0;
-    jaw.rotation.x = breathing ? 0.5 : headK * 0.3;
-    mouthGlow.intensity = breathing ? 12 : 0;
+    autumn?.rig.aura?.update(t); // Akhilesh's spirits flicker
+    heads.forEach((H, i) => {
+      const hp = hl.clone().add(OFF_UP[i].clone().lerp(OFF_DOWN[i], headK));
+      H.g.position.copy(hp);
+      H.g.rotation.y = THREE.MathUtils.clamp(Math.atan2(pl.x - hp.x, pl.z - dragon.position.z - hp.z) * 0.6, -0.8, 0.8) + (i ? -0.15 : 0.15);
+      H.g.rotation.x = headK * 0.5 + Math.sin(t * 1.3 + i * 1.7) * 0.05;
+      H.g.rotation.z = (i ? -1 : 1) * 0.08;
+      H.neck.forEach((n, k) => {
+        const u = (k + 1) / (H.neck.length + 1);
+        n.position.lerpVectors(NECK_BASES[i], hp, u);
+        n.position.y += Math.sin(u * Math.PI) * 0.8 * (1 - headK);
+      });
+      // the fire head always snarls; both open wide when the fire comes
+      H.jaw.rotation.x = breathing ? 0.55 : i === 0 ? 0.28 + Math.sin(t * 2.2) * 0.06 : headK * 0.3 + 0.05;
+      H.glow.intensity = breathing ? 12 : i === 0 ? 2.5 : 1.5;
+    });
     wings.forEach((w, i) => (w.rotation.z = (i ? -1 : 1) * (0.25 + Math.sin(t * (breathing ? 4 : 1.6)) * 0.25)));
-    torso.scale.y = 2.2 + Math.sin(t * 1.8) * 0.06;
+    torso.scale.y = D.torsoY + Math.sin(t * 1.8) * 0.05;
+    D.tail.forEach((g, k) => (g.position.x = Math.sin((k / 9) * 2.2) * 2.2 + Math.sin(t * 1.1 - k * 0.4) * 0.12 * k));
     if (trial.drakeDown && dragon.visible) {
       trial.fallT = (trial.fallT || 0) + dt;
       dragon.position.y = -trial.fallT * 1.6;

@@ -97,8 +97,9 @@ export const ACCESSORIES = [
 ];
 
 // The Ashen Dagger from the stump by the bonfire: the wanderer's attack before any gear.
-// Quick, short stabs: two put a slime down.
-const BASE_ATTACK = { kind: 'melee', style: 'stab', dmg: 1, range: 1.7, arc: 100, cd: 0.3, color: 0xcfe0ff };
+// Quick, short stabs: one puts a slime down, six a big one. Close to the Longsword against a
+// single enemy, with less reach and a narrower arc, so the Forge weapons still feel like upgrades.
+const BASE_ATTACK = { kind: 'melee', style: 'stab', dmg: 2, range: 1.8, arc: 100, cd: 0.34, color: 0xcfe0ff };
 export const hasDagger = () => !!state.items?.dagger;
 
 export const forgeRewards = () =>
@@ -194,7 +195,7 @@ export const TRIALS = {
   },
   gate: {
     title: 'The Last Watch',
-    goal: 'Defeat the dragon, then face Autumn',
+    goal: 'Defeat the dragon, then Autumn, then Akhilesh',
     slot: null, // no reward to claim: the gate itself
     deathLore: 'The fire takes you at the last door. The fire at the camp still burns.',
   },
@@ -266,8 +267,8 @@ export const trialCleared = (id) => trialState(id).status === 'cleared';
 export const trialPassed = (id) => !TRIALS[id] || ['cleared', 'skipped'].includes(trialState(id).status);
 
 // ---- the final battle ----
-// Autumn fights with everything you did NOT choose: every other weapon, spell, relic and accessory.
-// With nothing but the dagger from the fire, Autumn has the whole arsenal (the secret ending).
+// Akhilesh (the last stage at the Gate) fights with everything you did NOT choose: every other weapon,
+// spell, relic and accessory. With nothing but the dagger from the fire, he has the whole arsenal (the secret ending).
 export function autumnArsenal() {
   const b = getBuild();
   const mine = skills.find((k) => k.key === b.weapon)?.type;

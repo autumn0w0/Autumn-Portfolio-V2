@@ -168,9 +168,9 @@ const RUN = 7.4;
 
 export class Player {
   // No rigOpts: you, the Wanderer (the knight in characters.js). With rigOpts: a hooded adventurer
-  // in those colours, as Autumn in the final trial.
+  // in those colours. With a builder function (buildAutumn, buildAkhilesh): that model.
   constructor(scene, rigOpts = null) {
-    this.rig = rigOpts ? buildAdventurer(rigOpts) : buildWanderer();
+    this.rig = typeof rigOpts === 'function' ? rigOpts() : rigOpts ? buildAdventurer(rigOpts) : buildWanderer();
     this.obj = this.rig.root;
     scene.add(this.obj);
     // warm pool of lantern light on the ground keeps the player easy to spot

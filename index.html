@@ -29,9 +29,8 @@
           <svg viewBox="0 0 48 48"><path d="M24 6c-8 0-13 7-13 15 0 4 1 7 3 9l-4 12h28l-4-12c2-2 3-5 3-9 0-8-5-15-13-15z" fill="#1f1e25" stroke="#c6a15b" stroke-width="1.2"/><ellipse cx="24" cy="23" rx="6.5" ry="7.5" fill="#0b0a0d"/><rect x="20" y="22" width="2.4" height="1.2" fill="#ffc070"/><rect x="25.6" y="22" width="2.4" height="1.2" fill="#ffc070"/></svg>
         </div>
         <div class="who">
-          <b>The Wanderer</b>
+          <b id="player-name">The Wanderer</b>
           <span id="status">0% of the kingdom discovered</span>
-          <div class="status-bar"><i id="status-fill"></i></div>
           <div id="hearts" hidden aria-label="Health"></div>
           <div id="trial-timer" hidden aria-live="off"></div>
           <div class="slots">
@@ -65,6 +64,7 @@
         <div class="dlg-head"><b class="dlg-name"></b><span class="dlg-title"></span></div>
         <div class="dlg-main">
           <p class="dlg-text"></p>
+          <div class="dlg-extra"></div>
           <div class="dlg-opts"></div>
         </div>
         <button class="dlg-x" data-act="dlg-close" aria-label="Close dialogue">✕</button>

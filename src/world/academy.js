@@ -22,7 +22,13 @@ const BOOKS = [0x812f35, 0x405b45, 0x34343b, 0x6a5038, 0x2f3d58, 0x8a7a5c, 0x5a3
 const TOME_COLORS = [0x8fe3b0, 0x7fb6ff, 0xe8c07a]; // oldest → newest
 
 const inRect = (x, z, r, pad = 0) => x > r[0] + pad && x < r[2] - pad && z > r[1] + pad && z < r[3] - pad;
-export const shortDegree = (d) => d.split(' ')[0];
+// The short name on a lectern and its tome: "Bachelor's" and "Master's" for degrees, else the first word (SSC, HSC).
+export const shortDegree = (d) => {
+  const w = d.split(' ')[0];
+  if (/^(B\.?Tech|B\.?Sc|B\.?E\b|B\.?A\b|BBA|Bachelor)/i.test(w)) return 'Bachelor\u2019s';
+  if (/^(M\.?Sc|M\.?S\b|M\.?Tech|M\.?A\b|MBA|Master)/i.test(w)) return 'Master\u2019s';
+  return w;
+};
 
 export function buildAcademy(scene, { quality = 'high' } = {}) {
   const rand = rng(909);

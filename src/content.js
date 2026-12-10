@@ -4,8 +4,8 @@ export const profile = {
   name: 'Akhilesh Damke',
   title: 'AIML Engineer & Researcher',
   tagline: 'Designing and engineering intelligent AI systems that turn data into real-world impact.',
-  // The Academy of Knowledge. Each entry can also take `coursework` and `achievements`
-  // (lists of short strings), shown in its tome when filled in.
+  // The Academy of Knowledge. Each entry can also take `grade` (shown under the institution),
+  // and `coursework` and `achievements` (lists of short strings), shown in its tome when filled in.
   education: [
     {
       degree: 'MSc Artificial Intelligence and Machine Learning',
@@ -16,9 +16,10 @@ export const profile = {
       degree: 'B.Tech Computer Science and Engineering, Data Science specialization',
       institution: 'D. Y. Patil College of Engineering & Technology, Kolhapur',
       year: '2025',
+      grade: 'GPA 3.09',
     },
-    { degree: 'HSC', institution: 'Kendriya Vidyalaya (KV), Nagpur', year: '2021' },
-    { degree: 'SSC', institution: 'Bharti Krishna Vidhya Vihar, Nagpur', year: '2019' },
+    { degree: 'HSC', institution: 'Kendriya Vidyalaya (KV), Nagpur', year: '2021', grade: '81%' },
+    { degree: 'SSC', institution: 'Bharti Krishna Vidhya Vihar, Nagpur', year: '2019', grade: '74%' },
   ],
   certifications: [
     {
@@ -63,7 +64,7 @@ export const profile = {
   // Shown at the bonfire. DRAFT: rewrite bio, focus and objectives in your own words.
   bio: [
     'I build AI systems end to end: the models, the data pipelines that feed them and the backends that put them in front of people.',
-    'Right now I am studying for an MSc in Artificial Intelligence and Machine Learning at the University of Birmingham Dubai, and on weekends I build AI résumé-matching tools as a freelance AI Engineer at Rizzume, a friend’s startup. Before that I was a Data Engineer at Katalyse AI, did research at IIT Bombay and published a paper on a no-code chatbot builder.',
+    'Right now I am studying for an MSc in Artificial Intelligence and Machine Learning at the University of Birmingham Dubai, and I build AI résumé-matching tools as a freelance AI Engineer at Rizzume, an early-stage AI hiring startup, alongside my studies. Before that I was a Data Engineer at Katalyse AI, did research at IIT Bombay and published a paper on a no-code chatbot builder.',
   ],
   focus: ['LLM systems and RAG', 'AI agents and automation', 'Data engineering for ML', 'Computer vision'],
   objectives: 'To build AI products that hold up in production, and to keep doing research alongside them.',
@@ -74,13 +75,42 @@ export const profile = {
     email: 'akhileshdamke7860@gmail.com',
     github: 'https://github.com/autumn0w0',
     linkedin: 'https://www.linkedin.com/in/akhilesh-damke/',
-    resume: '/resume.pdf',
+    resume: '/resumes/akhilesh_ai_ml_engineer_resume.pdf',
   },
   whySnorlax: [
     "Snorlax has been my favorite Pokémon since childhood. There's something about its calm, steady nature that I've always connected with — it stays relaxed, focused, and doesn't overcomplicate things.",
     "I relate to that mindset a lot. I like working at my own pace, staying focused, enjoying simple things like good food and proper rest, and not stressing over noise that doesn't matter. For me, Snorlax is a reminder to stay calm, do the work, and let results speak.",
   ],
 };
+
+// The Résumé Works (upper left of the camp): one résumé per role, as PDFs in public/resumes/.
+// Add a role here and drop its PDF in public/resumes/; the shop and the overview list it.
+export const resumes = [
+  {
+    key: 'aiml',
+    role: 'AI/ML Engineer & Researcher',
+    file: '/resumes/akhilesh_ai_ml_engineer_resume.pdf',
+    blurb: 'The all-rounder: models, data pipelines and research, with Threadline, PulseBoard, Warden AI and Rala.ai.',
+  },
+  {
+    key: 'ai',
+    role: 'AI Engineer',
+    file: '/resumes/akhilesh_ai_engineer_resume.pdf',
+    blurb: 'LLM systems, agents and RAG: Threadline, Rala.ai, BotSmith and PulseBoard.',
+  },
+  {
+    key: 'fde',
+    role: 'Forward Deployed Engineer',
+    file: '/resumes/akhilesh_forward_deployed_engineer_resume.pdf',
+    blurb: 'AI that ships into real systems: integrations, reliability and deployment, with Warden AI and PulseBoard.',
+  },
+  {
+    key: 'data',
+    role: 'Data Scientist & Analyst',
+    file: '/resumes/akhilesh_data_analyst_resume.pdf',
+    blurb: 'Analytics, modelling and honest evaluation: PulseBoard, Kravings, the Deepfake Audio Detector and Warden AI.',
+  },
+];
 
 // The Forge of Creation: each skill area is a piece of gear.
 export const skills = [
@@ -207,7 +237,7 @@ export const experience = [
   {
     org: 'Rizzume',
     echo: [
-      "A friend's startup. On weekends I helped him build the product: AI that reads a résumé against a job and scores it.",
+      "An early-stage AI hiring startup. Alongside my MSc, I build the AI at its core: it reads a résumé against a job and scores the fit.",
       "Matching engines, claim checks against public code, and scoring APIs that answer in under a second and a half.",
     ],
     roles: [
@@ -548,7 +578,7 @@ export const experience = [
     org: 'Sealed',
     nda: true,
     side: 'right',
-    echo: ['Some doors stay shut. Some garages too.', 'Ask me again some other year.'],
+    echo: ["It's 19 VATs. Non-negotiable.", 'Ask me again some other year.'],
     roles: [{ title: 'Under NDA', meta: 'Details under NDA', bullets: ['The details of this work are covered by a non-disclosure agreement.'] }],
   },
 ];
@@ -646,18 +676,32 @@ export const projects = [
   {
     key: 'rala',
     title: 'Rala.ai',
-    kind: 'AI esports coach',
+    kind: 'AI-powered gaming coach',
     chamber: "The Duelist's Arena",
     description:
-      'An AI-powered esports coach that analyzes gameplay in real time to deliver data-driven insights and performance improvements.',
-    problem: '',
-    solution: '',
-    tech: [],
-    features: [],
+      'An AI gaming coach that helps competitive players get better through real-time gameplay analysis, personalised recommendations and an AI assistant you can talk to. Rala hooks into the game to understand what is happening, analyses how you play, and coaches you in context by voice and text.',
+    problem:
+      'Getting better at competitive games takes more than playing more matches. Players need to understand their mistakes, learn the mechanics, study strategies and make better decisions under pressure. Human coaching is expensive, slow and hard to get during an actual match, and most performance tools only show statistics instead of telling you what to do next.',
+    solution:
+      'Rala.ai combines game-state integrations, computer vision and AI agents. It reads gameplay data and the player\'s questions, then gives real-time tactical suggestions, answers questions about the game and explains how the player is performing. An agent-based architecture runs specialised workflows for analysing gameplay, retrieving game knowledge and writing recommendations, and voice interaction means the player never has to leave the game to get coached.',
+    tech: ['TypeScript', 'React', 'Vite', 'Tailwind CSS', 'shadcn/ui', 'Recharts', 'Turborepo', 'Overwolf', 'Riot API', 'OpenDota', 'CS2 GSI', 'Node.js', 'Fastify', 'Prisma', 'PostgreSQL', 'pgvector', 'Redis', 'BullMQ', 'LangChain.js', 'LangGraph', 'Claude API', 'Python', 'OpenCV', 'YOLO', 'Deepgram', 'ElevenLabs', 'Socket.IO', 'Supabase Auth', 'Docker', 'Vercel', 'Railway'],
+    features: [
+      'Real-time gameplay awareness: reads the game state of supported games to understand what is happening right now',
+      'AI coaching: tactical recommendations and personalised guidance based on your performance and in-game events',
+      'Multi-game: Valorant, Dota 2 and Counter-Strike 2, through Overwolf, the Riot API, OpenDota and CS2 Game State Integration',
+      'Computer vision: OpenCV and YOLO in a Python microservice read visual information from gameplay',
+      'Multi-agent workflows: specialised agents orchestrated with LangGraph and LangChain.js',
+      'Retrieval-augmented generation over gaming knowledge stored in PostgreSQL with pgvector',
+      'Voice coaching: Deepgram for speech-to-text and ElevenLabs for natural spoken replies',
+      'Low-latency updates between the app and the backend over Socket.IO',
+      'Performance dashboards for player statistics, trends and insights',
+      'Background jobs for heavy processing with Redis and BullMQ',
+      'Supabase Auth, Docker, and deployment on Vercel and Railway',
+    ],
     challenges: '',
     results: '',
     image: '',
-    links: [{ label: 'Visit rala.ai', url: 'https://www.rala.ai/' }],
+    links: [{ label: 'Visit rala.ai', url: 'https://rala.framer.ai/' }],
   },
   {
     key: 'pulseboard',
@@ -665,15 +709,28 @@ export const projects = [
     kind: 'Data-to-dashboard platform',
     chamber: 'The Vault of Living Charts',
     description:
-      'A data-to-dashboard platform that transforms raw datasets into interactive, insight-driven visualizations using AI.',
-    problem: '',
-    solution: '',
-    tech: [],
-    features: [],
+      'Upload a CSV, Excel or JSON file and get a full dashboard built by AI in under a minute. Then ask an AI data analyst questions about the data, restyle the dashboard by chatting with it, and download the whole thing as an Excel workbook.',
+    problem:
+      'Turning a raw spreadsheet into a useful dashboard takes hours of cleaning, picking the right charts and writing queries, and asking follow-up questions of the data usually means writing SQL by hand. Letting an LLM write that SQL freely is risky: it can invent columns, return empty charts or touch data it should not.',
+    solution:
+      'PulseBoard keeps the AI on a short leash. The upload is cleaned and typed, and each column is given a meaning (measure, category, time, place, ID and so on), then stored as a real Postgres table. KPI candidates are computed from the data without AI; one Gemini call only picks which KPIs and charts to show. Every chart is compiled to SQL from real column names, run read-only and dropped if it is invalid or empty, and if Gemini fails a rule-based plan is used, so a dashboard is always produced. In the analyst chat, every query Gemini writes passes a SQL safety check before it runs.',
+    tech: ['Python', 'FastAPI', 'PostgreSQL', 'SQLAlchemy', 'Alembic', 'sqlglot', 'Gemini', 'Cohere', 'pandas', 'openpyxl', 'Docker', 'React', 'TypeScript', 'Vite', 'Tailwind CSS', 'shadcn/ui', 'TanStack Query', 'Plotly'],
+    features: [
+      'Upload CSV, TSV, Excel or JSON (up to 50 MB): column names cleaned, types and column meanings detected, data loaded into Postgres',
+      'An AI-planned dashboard with 4 to 8 KPI cards and 6 to 10 charts, laid out as a one-screen bento grid',
+      'Bar, line, area, pie, scatter, histogram, heatmap, map and table charts, each validated before it is shown',
+      'An AI data analyst: ask a question, get an answer with a KPI, chart or table, plus follow-up questions, and pin any answer to the dashboard',
+      'A SQL guard (sqlglot) that only lets one read-only SELECT on the project\'s own table through, retrying with the error up to three times',
+      'Restyle by chat ("make it a pie chart", "use warmer colours", "undo"), from each card\'s menu, or by drag and drop',
+      'Excel export: a summary sheet, one sheet per chart with a native Excel chart, and the data',
+    ],
     challenges: '',
     results: '',
     image: '',
-    links: [{ label: 'View on GitHub', url: 'https://github.com/autumn0w0/PulseBoard-AI-Agent' }],
+    links: [
+      { label: 'AI agent on GitHub', url: 'https://github.com/autumn0w0/PulseBoard-AI-Agent' },
+      { label: 'Web app on GitHub', url: 'https://github.com/autumn0w0/PulseBoard-UI' },
+    ],
   },
   {
     key: 'pneumonia',
@@ -681,13 +738,25 @@ export const projects = [
     kind: 'Medical imaging · deep learning',
     chamber: "The Healer's Sanctum",
     description:
-      'A deep learning system for pneumonia detection from chest X-rays, trained and optimized on TPU for high-performance medical image classification.',
-    problem: '',
-    solution: '',
-    tech: [],
-    features: [],
-    challenges: '',
-    results: '',
+      'Classifies chest X-rays as normal or pneumonia with deep learning, trained on Google Cloud TPUs. Built and written up as a research report during the IIT Bombay EdTech internship in 2024.',
+    problem:
+      'Pneumonia is one of the leading causes of death in children under five, and chest X-rays are one of the main ways to find it. Reading them is slow and subjective: pneumonia can look like other conditions, radiologists often disagree, and many places lack the specialists to read every scan.',
+    solution:
+      'Two approaches were built and compared on the Chest X-Ray 2017 dataset (5,800+ images of normal and pneumonia lungs). The first is a CNN built from scratch with separable-convolution blocks, trained on a TPU with tf.distribute, a learning-rate schedule and class weights for the imbalance between normal and pneumonia scans. The second is transfer learning: an ImageNet-pretrained EfficientNet-B0 with a new head, trained with its base frozen, then fine-tuned on its last 20 layers at a low learning rate.',
+    tech: ['Python', 'TensorFlow', 'Keras', 'Google Cloud TPU', 'tf.data', 'TFRecord', 'EfficientNet-B0', 'KerasTuner', 'scikit-learn', 'matplotlib'],
+    features: [
+      'TPU training with tf.distribute and a tf.data pipeline that streams TFRecords from Google Cloud Storage',
+      'A custom CNN with separable-convolution and dense blocks, batch normalisation and dropout',
+      'Transfer learning with EfficientNet-B0: frozen-base training, then fine-tuning of the last 20 layers',
+      'Data augmentation (flips, rotation, zoom) and class weights for the imbalanced data',
+      'Early stopping, learning-rate reduction and best-model checkpoints',
+      'Evaluation with accuracy, precision and recall, plus learning, ROC and precision-recall curves',
+      'An 18-page research report comparing the models with published work',
+    ],
+    challenges:
+      'The data is imbalanced (about three pneumonia images for every normal one), so plain accuracy flatters a model that leans towards "pneumonia". Class weights and recall, which counts the pneumonia cases the model catches, were used to keep it honest.',
+    results:
+      'On the held-out test set, the fine-tuned EfficientNet-B0 reached 85.4% accuracy, 84.9% precision and 93.3% recall. The CNN trained from scratch on TPU caught 97.9% of pneumonia cases (recall), at 79.8% accuracy.',
     image: '',
     links: [{ label: 'View on GitHub', url: 'https://github.com/autumn0w0/Pneumonia-Classification-on-TPU' }],
   },
@@ -723,17 +792,22 @@ export const projects = [
     kind: 'Food recommendation system',
     chamber: 'The Hearth of Cravings',
     description:
-      'A food recommendation system that suggests dishes based on what you love and what you are craving, filtered by cuisine, taste and diet.',
-    problem: '',
+      'A food recommendation system that suggests dishes based on what you love and what you are craving, filtered by cuisine, taste and diet. It works over a hand-built dataset of 250 dishes from cuisines around the world.',
+    problem:
+      'Deciding what to eat is surprisingly hard. Menus and recipe sites list hundreds of dishes but cannot answer "I loved this, what else would I like?" or "I feel like something creamy and spicy, but vegetarian".',
     solution:
       'Dishes are compared on their name, keywords and description (TF-IDF) and on their cuisine, taste, diet and meat. A Streamlit app has three tabs: find dishes similar to one you love, find dishes by craving (for example "creamy curry" or "noodle soup"), and browse the whole dataset.',
-    tech: ['Python', 'scikit-learn', 'pandas', 'Streamlit'],
+    tech: ['Python', 'scikit-learn', 'pandas', 'NumPy', 'SciPy', 'Streamlit'],
     features: [
-      'Similar dishes to one you love, with diet and cuisine filters',
-      'Search by craving: cuisine, taste, meat, diet and free text',
-      'A searchable table of every dish',
+      'Content-based recommendations: TF-IDF over name, keywords and description, plus one-hot cuisine, taste, diet and meat, combined into one weighted vector',
+      'Cosine similarity to find the dishes closest to one you love',
+      'Similar dishes with diet filters, and a choice of the same cuisine or other cuisines',
+      'Search by craving: filter by cuisine, taste, meat and diet, and describe what you feel like in your own words',
+      'Data cleaning on load: duplicate dishes and copied descriptions removed',
+      'A Streamlit app with dish cards and a searchable table of every dish',
     ],
-    challenges: '',
+    challenges:
+      'Text and categories pull in different directions: a dish can share words with another but have a different cuisine or diet. The two parts are weighted so that their combined cosine score is a weighted sum of both, and the dataset had duplicate dishes and copied descriptions that skewed results until they were cleaned out.',
     results: '',
     image: '',
     links: [{ label: 'View on GitHub', url: 'https://github.com/autumn0w0/KRAVINGS-Food_Recommendation_System' }],

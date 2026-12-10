@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import './style.css';
 import { buildCamp } from './world/camp.js';
+import { volley } from './world/campLife.js';
 import { buildDungeons } from './world/dungeons.js';
 import { buildForge } from './world/forge.js';
 import { buildHall } from './world/hall.js';
@@ -16,6 +17,7 @@ import { state, onChange, complete, unlock, giveItem, save, reset, progress } fr
 import { projects, skills, forgeStations, experience, profile } from './content.js';
 import * as ui from './ui/ui.js';
 import * as H from './ui/panels.js';
+import { drawPortrait } from './ui/portrait.js';
 
 // ---------------- renderer ----------------
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -152,6 +154,9 @@ function startTrial() {
     if (type === 'say') ui.toast(data, 2600);
     if (type === 'banner') ui.banner(data.text, data.sub);
     if (type === 'won') trialWon();
+    // a conversation in the middle of a fight (Autumn, between the second and third stages):
+    // the fight waits while it is open, and goes on when it closes
+    if (type === 'talk') ui.openDialogue({ farewell: false, ...data });
   }, { hard });
   const def = TRIALS[tr.id];
   setTimeout(() => ui.banner(def.title, hard ? `${def.goal} · harder this time` : def.goal, hard ? 'hard' : ''), 200);
@@ -169,13 +174,13 @@ function trialWon() {
   setTimeout(() => goTo(id, { force: true }), 3200);
 }
 
-// The dragon and Autumn are down: the gate opens on the ending (the secret one with only the dagger).
+// The dragon, Autumn and Akhilesh are down: the gate opens on the ending (the secret one with only the dagger).
 function finalWon() {
   const ending = area.trial.ending;
   setTrial('gate', { status: 'cleared', ending });
   unlock('autumn');
   if (ending === 'secret') unlock('ember');
-  ui.banner('Autumn falls', ending === 'secret' ? 'With nothing but the ember from the fire' : 'The Eternal Gate is open');
+  ui.banner('Akhilesh falls', ending === 'secret' ? 'With nothing but the ember from the fire' : 'The Eternal Gate is open');
   setTimeout(() => {
     goTo('gate', { force: true });
     setTimeout(() => {
@@ -190,8 +195,8 @@ function finalWon() {
 function openFinale(ending = trialState('gate').ending || '') {
   ui.openPanel({
     id: 'finale',
-    kicker: ending === 'secret' ? 'Secret ending' : 'Beyond the Eternal Gate',
-    title: ending === 'secret' ? 'Nothing but the Ember' : ending === 'autumn' ? 'Autumn falls' : 'Thank you for visiting',
+    kicker: ending === 'secret' ? 'Secret ending · Nothing but the Ember' : 'Beyond the Eternal Gate',
+    title: 'Thank you for playing',
     cls: 'wide',
     html: H.finaleHTML(Math.round(progress() * 100), ending),
   });
@@ -412,34 +417,55 @@ function openRecords() {
   complete('learn:education');
 }
 
+function openResumeShop() {
+  ui.closeDialogue();
+  ui.openPanel({ id: 'resumes', kicker: 'The Résumé Works', title: 'Pick a résumé', cls: 'wide', html: H.resumeShopHTML() });
+}
+
 function openContact() {
   ui.closeDialogue();
   ui.openPanel({ id: 'contact', kicker: 'The Eternal Gate', title: 'Reach Akhilesh', cls: 'wide', html: H.contactHTML() });
 }
 
+// Autumn talks like himself: a few words on first meeting, then one thing at a time.
+const autumnLines = (() => {
+  let first = true;
+  let i = 0;
+  const more = [
+    ['Sir Wade says I give off final boss energy. I’ve asked him to stop saying that.', 'He has not stopped.'],
+    ['Snowbell keeps creeping closer to the fire. Every night I move her back. Every night she wins a little more ground.'],
+    ['The mask? Long story.', 'The short version: it stays on.'],
+    ['Bober Kulba decides who gets to sit at this fire. You’re still standing here, so I suppose you passed.'],
+    ['Don’t wait for me to explain the roads. Walk them. That’s the only way this place makes sense.'],
+    ['Clear the other four roads and you won’t find me on this log.', 'Someone has to guard the last one.'],
+  ];
+  return () => {
+    if (first) {
+      first = false;
+      return ['…', 'You found the fire. Most people walk straight past it.', 'Sit if you like. Just not on that end of the log. That’s Bober Kulba’s.'];
+    }
+    return more[i++ % more.length];
+  };
+})();
+
 const handlers = {
   bonfire: () => bonfirePanel('about'),
   npc() {
     ui.openDialogue({
-      name: 'Akhilesh',
-      title: 'The engineer by the fire',
+      name: 'Autumn',
+      title: 'The masked one by the fire',
       lines: trialCleared('gate')
         ? [
             'You beat me at my own gate. Sit down, the fire’s warm.',
-            'The cats have forgiven you. Mostly. The orange one is still thinking about it.',
+            'Bober Kulba has forgiven you. Mostly. Snowbell is still thinking about it.',
           ]
-        : [
-            'Ah. Another wanderer finds the fire.',
-            'I build intelligent systems here. Models, the pipelines that feed them, and the odd agent that answers back.',
-            'This kingdom holds what I’ve made. Five roads leave this fire, and each one leads to a part of it.',
-            'Clear the other four and I won’t be sitting here when you get back. Someone has to guard the last road.',
-          ],
-      options: [{ label: 'Tell me about yourself', act: 'about' }],
+        : autumnLines(),
+      options: [],
     });
   },
   // the folk of the camp: each interactable carries its own lines
   talk: (it) => ui.openDialogue({ options: [], ...it.talk() }),
-  noticeboard: () => ui.openPanel({ id: 'notice', kicker: 'Noticeboard', title: 'Posted at the camp', html: H.noticeboardHTML() }),
+  resumeshop: () => openResumeShop(),
   snorlax: () => ui.openPanel({ id: 'snorlax', kicker: 'A sleeping companion', title: 'Snorlax', html: H.snorlaxHTML() }),
   note(it) {
     ui.openPanel({ id: 'note', kicker: 'Hidden note', title: 'An untidy note', html: H.noteHTML() });
@@ -475,7 +501,7 @@ const handlers = {
       title: 'Keeper of the Eternal Gate',
       lines: [
         'You have come a long way, traveller. Few reach the edge of the kingdom.',
-        'If you would speak with the one who built it, I carry his seals: a letter, his guild marks, and his record.',
+        'If you would speak with the one who built it, I carry his seals: a letter and his guild marks.',
       ],
       options: [{ label: 'Show me how to reach him', act: 'contact' }],
     });
@@ -592,6 +618,8 @@ ui.onAction((act) => {
       cls: 'narrow',
       html: '<p>This forgets your discoveries, quests and achievements.</p><div class="btn-row"><button class="btn danger" data-act="restart-yes">Restart</button><button class="btn" data-act="close">Keep going</button></div>',
     });
+  if (act === 'intro-pick') return introNext?.();
+  if (act === 'intro-name') return introName?.();
   if (act === 'restart-yes') {
     reset();
     location.reload();
@@ -767,9 +795,142 @@ function tick(now) {
 requestAnimationFrame(tick);
 
 // ---------------- start ----------------
+drawPortrait(document.querySelector('#hud .portrait'));
 enter('camp', getArea('camp').spawn);
+// first visit: Sir Wade and Monsieur LeBeau wait by the fire for the intro
+if (!state.introSeen && location.hash !== '#overview' && location.hash !== '#archive') volley.wait();
 
-function begin() {
+// First visit (or after Restart Journey): Sir Wade breaks the fourth wall and introduces the place.
+const KEYS_HTML = `
+  <ul class="intro-keys">
+    <li><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>Move (arrows work too)</li>
+    <li><span><kbd>Shift</kbd></span>Sprint</li>
+    <li><span><kbd>E</kbd></span>Talk, read, interact</li>
+    <li><span><kbd>Space</kbd><kbd>J</kbd></span>Strike (once you have the dagger)</li>
+    <li><span><kbd>Q</kbd></span>Use your relic</li>
+    <li><span><kbd>F</kbd></span>Cast your spell</li>
+    <li><span><kbd>Esc</kbd></span>Pause menu</li>
+  </ul>
+  <p class="intro-note">On a phone? Use the on-screen controls.</p>`;
+
+// ---------------- the player's name ----------------
+// A few names show as a nickname instead: a small tribute to Akhilesh's friends.
+const NICKNAMES = {
+  perky: 'therky', perkyliondj: 'therky', dee: 'therky',
+  inflavius: 'inflaviooon', sathak: 'inflaviooon',
+  tyson: 'thaison', likhit: 'thaison',
+  darkzy: 'dakze', yuraj: 'dakze',
+  nexus: 'nexoos', zephyrus: 'nexoos',
+  satej: 'bunty',
+  shubha: 'shobha',
+  samruddhi: 'sam',
+};
+const cleanName = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 18);
+function showPlayerName() {
+  const el = document.getElementById('player-name');
+  if (el) el.textContent = state.playerName || 'The Wanderer';
+}
+showPlayerName();
+const NAME_HTML = `<form class="name-form" data-name-form onsubmit="return false"><input id="name-input" type="text" maxlength="18" placeholder="your name" autocapitalize="off" pattern="[a-z0-9]*" autocomplete="off" spellcheck="false" autofocus></form>`;
+// the name box only takes lowercase letters and digits, as you type
+document.addEventListener('input', (e) => {
+  if (e.target?.id !== 'name-input') return;
+  const v = cleanName(e.target.value);
+  if (v !== e.target.value) e.target.value = v;
+});
+// Enter in the name box confirms it
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target?.id === 'name-input') {
+    e.preventDefault();
+    introName?.();
+  }
+});
+
+function wadeIntro(done) {
+  const bustOf = (id) => area?.interactables.find((it) => it.id === id)?.bust;
+  const finish = () => {
+    state.introSeen = true;
+    save();
+    volley.play(); // off to the court, ball in hand
+    done();
+  };
+  const wade = { name: 'Sir Wade', title: 'Knight of the fourth-Wall', bust: bustOf('talk:knight'), farewell: false, onClose: finish };
+  const leBeau = { name: 'Monsieur LeBeau', title: 'The Cajun Cardmaster', bust: bustOf('talk:wynn'), farewell: false, onClose: finish };
+
+  // each step replaces the conversation in place, so onClose only fires once, at the very end
+  const steps = [
+    () =>
+      ui.openDialogue({
+        ...wade,
+        lines: [
+          'Ooh, great choice. Small problem: the developer ran out of Claude tokens. So here’s our default character.',
+          { text: 'Here are the controls.', html: KEYS_HTML },
+          'And if you need anything, I’ll be playing volleyball with Gamb— I mean, Monsieur LeBeau.',
+          'Oh, one more thing. See the masked guy by the fire? That’s Autumn. Don’t go near him. He’s giving serious final boss energy.',
+          'Oh, and the dungeons! Okay, so there’s this one chamber where—',
+        ],
+        options: [{ label: '…', act: 'intro-pick' }],
+      }),
+    () =>
+      // Monsieur LeBeau cuts in and gives the actual tour
+      ui.openDialogue({
+        ...leBeau,
+        lines: [
+          'Wade. Mon ami. Shut up.',
+          'Pardon him, cher. He has been talking since the fire was lit, and that fire never goes out.',
+          'Let Remy show you around properly. This is the Ashen Camp, the heart of the kingdom. Five roads lead out of here.',
+          'Straight north is the Eternal Gate. Its guardian carries Akhilesh’s contact details. Go there when you want to talk business.',
+          'Up the road to the west, the Academy of Knowledge: floating books, and the Archivist who keeps them. To the east, the Forge of Creation, where every skill is a piece of gear.',
+          'Down to the south-west, the Forgotten Dungeons. Each chamber holds one of his projects. South-east, the Hall of Echoes: a statue for every place he has worked.',
+          'Before you go anywhere, take the dagger stuck in the stump by the fire. The trials are not kind to empty hands.',
+          'Around camp: the training yard is lower left, if you want to practise on the dummy. Anky the ankylosaurus grazes to the west. Friendly, but he hits like a falling tree.',
+          'Upper left, the Résumé Works, résumés in every flavour. The old mechanical spider out front is the Guardian. He looks scary. He is scary. Be polite.',
+          'Upper right, the beach, and Nibbles the shark. Plays volleyball better than both of us. Do not tell Wade.',
+          'Lower right, the camp kitchen: the tent, the cookpot, and Tank the tortoise, still on his way somewhere.',
+          'And by the fire, Autumn and his two cats, Bober Kulba and Snowbell. Wade says final boss. Me, I say he is the one worth talking to first.',
+          'Rest at the bonfire whenever you need to. Now, the ball is waiting, and so is my rematch. À bientôt, cher.',
+        ],
+        options: [{ label: 'Let’s go', act: 'dlg-close' }],
+      }),
+  ];
+
+  ui.openDialogue({
+    ...wade,
+    lines: [
+      'Hello, wanderer! I’m your friendly neighbourhood Spi— oh. Sorry. Wrong script.',
+      'Hopefully no particular superhero company sues Akhilesh for this.',
+      { text: 'Anyway! Welcome to Akhilesh’s portfolio. First things first: what do I call you?', html: NAME_HTML },
+    ],
+    options: [{ label: 'That’s me', act: 'intro-name' }],
+  });
+  let step = 0;
+  introNext = () => steps[step++]?.();
+  introName = () => {
+    const input = document.getElementById('name-input');
+    if (!input) return;
+    const typed = cleanName(input.value);
+    state.playerName = NICKNAMES[typed] || typed;
+    save();
+    showPlayerName();
+    introName = null;
+    const who = state.playerName;
+    ui.openDialogue({
+      ...wade,
+      lines: [
+        who ? `Nice to meet you, ${who}!` : 'Mysterious. No name. Very Souls of you. “Wanderer” it is.',
+        'Next question: do you want to play as a male or a female character?',
+      ],
+      options: [
+        { label: 'Male', act: 'intro-pick', choice: true },
+        { label: 'Female', act: 'intro-pick', choice: true },
+      ],
+    });
+  };
+}
+let introNext = null;
+let introName = null;
+
+function arrive() {
   if (complete('discover:camp')) {
     setTimeout(() => {
       ui.banner('The Ashen Camp', 'Location discovered');
@@ -781,8 +942,13 @@ function begin() {
   setTimeout(() => unlock('first-steps'), 2400);
 }
 
+function begin() {
+  if (state.introSeen) return arrive();
+  setTimeout(() => wadeIntro(arrive), 900); // let the title fade and the camp settle first
+}
+
 if (location.hash === '#overview' || location.hash === '#archive') {
-  begin();
+  arrive(); // straight to the overview: no intro
   ui.openArchive();
 } else {
   ui.showTitle(begin, () => ui.openArchive());

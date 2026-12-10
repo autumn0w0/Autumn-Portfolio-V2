@@ -1,14 +1,14 @@
 // Life around the Ashen Camp: the clearings between the five roads, and who lives in them.
-//   upper left  - a sand volleyball court (Sir Wade and Monsieur LeBeau, mid-rally)
+//   upper left  - the Résumé Works, a steampunk shop of résumés, with the old robot spider walking its beat outside
 //   upper right - a little beach, half sand and half water, with Nibbles the shark
 //   lower right - the camp kitchen: tent, cookfire and Tank the tortoise
-//   bottom      - an overgrown, half-ruined arcade, guarded by an ancient robot spider
+//   bottom      - a sand volleyball court (Sir Wade and Monsieur LeBeau, mid-rally)
 //   lower left  - the training yard (built in camp.js)
-//   centre      - Akhilesh by the fire, with his two cats
+//   centre      - Autumn by the fire, with his two cats
 // Zones are in screen space (sx east, sy north), like everything else in camp.js.
 import * as THREE from 'three';
 import { S, faceScreen, glowTexture } from './geo.js';
-import { buildAdventurer, makeKnight, makeWynn, makeShark, makeTank, makeSpiderBot, makeCat, LOOKS, bustFor } from './characters.js';
+import { buildAdventurer, buildAutumn, makeKnight, makeWynn, makeShark, makeTank, makeSpiderBot, makeCat, LOOKS, bustFor } from './characters.js';
 import { Fire, textSprite } from './effects.js';
 import * as P from './props.js';
 import { trialCleared } from '../game/build.js';
@@ -40,14 +40,14 @@ function stick(b, p, q, r, color) {
 }
 
 // ---------------- zones ----------------
-export const COURT = { sx: -6.6, sy: 9.0, hx: 3.0, hy: 1.55, rot: -0.5 }; // turned so the net faces the camera
+export const COURT = { sx: 0, sy: -10.6, hx: 3.0, hy: 1.55, rot: -0.5 }; // turned so the net faces the camera
 const CA = [Math.cos(COURT.rot), Math.sin(COURT.rot)]; // across the net, player to player
 const CN = [-CA[1], CA[0]]; // along the net
 const courtS = (a, n) => [COURT.sx + a * CA[0] + n * CN[0], COURT.sy + a * CA[1] + n * CN[1]];
 const cAt = (a, n) => at(...courtS(a, n));
 export const BEACH = { sx: 6.35, sy: 8.74, rx: 4.4, ry: 3.6 };
 export const KITCHEN = { sx: 10.0, sy: -3.3, r: 3.7 };
-export const ARCADE = { sx: 0, sy: -10.45, hx: 3.15, hy: 2.15 };
+export const SHOP = { sx: -6.6, sy: 9.0, hx: 3.0, hy: 2.3 };
 export const WATER_Y = -0.14;
 const BU = [0.588, 0.809]; // beach "up": away from the fire
 const BV = [0.809, -0.588]; // along the shore
@@ -57,7 +57,7 @@ function courtD(sx, sy) {
   const dy = sy - COURT.sy;
   return Math.max(Math.abs(dx * CA[0] + dy * CA[1]) / COURT.hx, Math.abs(dx * CN[0] + dy * CN[1]) / COURT.hy);
 }
-const arcadeD = (sx, sy) => Math.max(Math.abs(sx - ARCADE.sx) / ARCADE.hx, Math.abs(sy - ARCADE.sy) / ARCADE.hy);
+const shopD = (sx, sy) => Math.max(Math.abs(sx - SHOP.sx) / SHOP.hx, Math.abs(sy - SHOP.sy) / SHOP.hy);
 const kitchenD = (sx, sy) => Math.hypot(sx - KITCHEN.sx, sy - KITCHEN.sy) / KITCHEN.r;
 function beachUV(sx, sy) {
   const dx = sx - BEACH.sx;
@@ -87,7 +87,7 @@ export function zoneFlat(x, z) {
     1 - sstep(courtD(sx, sy), 1.0, 1.5),
     1 - sstep(beachE(u, v), 1.0, 1.6),
     1 - sstep(kitchenD(sx, sy), 0.9, 1.4),
-    1 - sstep(arcadeD(sx, sy), 1.0, 1.5),
+    1 - sstep(shopD(sx, sy), 1.0, 1.5),
   );
 }
 // Height added on top of the (flattened) terrain: a sandy bank and the water's bed.
@@ -102,14 +102,14 @@ export function zoneHeight(x, z) {
 export function inZone(x, z, pad = 0) {
   const { sx, sy } = toS(x, z);
   const { u, v } = beachUV(sx, sy);
-  return courtD(sx, sy) < 1 + pad || beachE(u, v) < 1 + pad || kitchenD(sx, sy) < 1 + pad || arcadeD(sx, sy) < 1 + pad;
+  return courtD(sx, sy) < 1 + pad || beachE(u, v) < 1 + pad || kitchenD(sx, sy) < 1 + pad || shopD(sx, sy) < 1 + pad;
 }
 const SAND = new THREE.Color(0xa58c5c);
 const WET = new THREE.Color(0x6e5c40);
 const BED = new THREE.Color(0x22383c);
 const COURT_SAND = new THREE.Color(0x9a8256);
-const FLOOR = new THREE.Color(0x3f3d44);
 const TRAMPLED = new THREE.Color(0x4f4232);
+const COBBLE = new THREE.Color(0x4a4440);
 // Ground colour inside the zones (n2 is a 0..1 noise for ragged edges).
 export function zoneColor(x, z, c, n2) {
   const { sx, sy } = toS(x, z);
@@ -123,7 +123,7 @@ export function zoneColor(x, z, c, n2) {
     c.lerp(BED, sstep(d, 0.1, 0.5));
   }
   c.lerp(TRAMPLED, (1 - sstep(kitchenD(sx, sy), 0.6, 1.0 + n2 * 0.3)) * 0.75);
-  c.lerp(FLOOR, (1 - sstep(arcadeD(sx, sy), 0.85, 1.05 + n2 * 0.2)) * 0.8);
+  c.lerp(COBBLE, (1 - sstep(shopD(sx, sy), 0.85, 1.1 + n2 * 0.25)) * 0.85);
 }
 
 // ---------------- dialogue ----------------
@@ -156,7 +156,7 @@ const knightLines = (() => {
       'You can’t scroll through this portfolio. You have to walk it. Beautiful concept. Terrible for my knees.',
       'Every time someone opens this page, the rally starts over. This is rally number ten thousand. I stopped counting after three.',
       'Don’t tell Monsieur LeBeau, but I practise my serves in the training yard. The training dummy has requested a restraining order.',
-      'Go say hi to Akhilesh by the fire. He built this entire kingdom, and somehow forgot to give me a salary.',
+      'See Autumn by the fire? Masked, quiet, two cats. I still say: final boss energy. Keep your distance.',
       'I asked the developer for guns. He gave me a volleyball. I asked for freedom. He gave me another dialogue line.'
     ],
     2,
@@ -194,7 +194,7 @@ const wynnLines = cycler(
   3,
 );
 
-// ---------------- the volleyball court (upper left) ----------------
+// ---------------- the volleyball court (bottom) ----------------
 function netTexture() {
   const c = document.createElement('canvas');
   c.width = 256;
@@ -310,14 +310,17 @@ function buildCourt({ scene, b, addCol, updaters, interactables }) {
   const lastPos = [null, null];
 
   // put player i at court spot (a, n) and pose them
-  const place = (i, a, n, dt, t, { reach = 0, walk = 0, cheer = 0, slump = 0, turnTo = null } = {}) => {
+  const place = (i, a, n, dt, t, opts) => {
+    posA[i] = a;
+    posN[i] = n;
+    placeQ(i, cAt(a, n), dt, t, opts);
+  };
+  // ...or anywhere in the camp (world point q)
+  const placeQ = (i, q, dt, t, { reach = 0, walk = 0, cheer = 0, slump = 0, turnTo = null } = {}) => {
     const r = rigs[i];
-    const q = cAt(a, n);
     const lp = lastPos[i] || q;
     const speed = Math.hypot(q.x - lp.x, q.z - lp.z) / Math.max(dt, 1e-3);
     lastPos[i] = q;
-    posA[i] = a;
-    posN[i] = n;
     const want = turnTo !== null ? turnTo : speed > 0.3 && walk ? Math.atan2(q.x - lp.x, q.z - lp.z) : facing(i);
     heading[i] = lerpAng(heading[i], want, Math.min(1, dt * 8));
     r.root.rotation.y = heading[i];
@@ -361,6 +364,44 @@ function buildCourt({ scene, b, addCol, updaters, interactables }) {
 
   let mode = 'rally';
   let mt = 0; // time in the current mode
+
+  // Before the first-visit intro they stand by the campfire with Sir Wade's ball at his feet.
+  // When it's over, Sir Wade picks it up and the two of them walk to the court; the match starts there.
+  const FIRE = [
+    [-2.9, -0.35],
+    [-2.45, 1.45],
+  ]; // screen spots left of the fire, clear of the log seats, the stump and the spawn
+  const fireBall = [-2.55, -0.95];
+  let walkPaths = null;
+  let walkT = 1;
+  volley.wait = () => {
+    mode = 'fire';
+    mt = 0;
+  };
+  volley.play = () => {
+    if (mode !== 'fire') return;
+    // down past the left of the log seat, then on to their ends of the court
+    // (Sir Wade goes round the far post so he never walks through the net)
+    walkPaths = [0, 1].map((i) => {
+      const end = courtS(SX[i], 0);
+      const lane = [FIRE[i], [-3.5 + i * 0.4, -1.7], [-2.7 + i * 0.3, -4.6], [-2.1 + i * 0.2, -7.3]];
+      return i === 0 ? [...lane, [1.7, -8.3], end] : [...lane, end];
+    });
+    const len = (pts) => pts.slice(1).reduce((d, p, k) => d + Math.hypot(p[0] - pts[k][0], p[1] - pts[k][1]), 0);
+    walkT = Math.max(...walkPaths.map(len)) / 2.3; // seconds, at a stroll
+    mode = 'pickup';
+    mt = 0;
+  };
+  const toFire = (q) => Math.atan2(-q.x, -q.z);
+  const carry = (t) => {
+    // the ball in Sir Wade's arms, a little in front of him
+    const r = rigs[0].root;
+    const f = r.rotation.y;
+    ball.position.set(r.position.x + Math.sin(f) * 0.42, 1.05 + Math.sin(t * 9) * 0.02, r.position.z + Math.cos(f) * 0.42);
+    ball.rotation.set(0, f, 0);
+    shadow.position.set(ball.position.x, 0.04, ball.position.z);
+    shadow.material.opacity = 0.12;
+  };
   let serve = 0; // who serves the first pass of the rally
   let passK = -1;
   let miss = null; // { from, to, target } when the current pass will be missed
@@ -370,6 +411,48 @@ function buildCourt({ scene, b, addCol, updaters, interactables }) {
 
   updaters.push((dt, t) => {
     mt += dt;
+
+    if (mode === 'fire' || mode === 'pickup') {
+      // chatting by the fire; on 'pickup' Sir Wade bends for the ball
+      const pick = mode === 'pickup' ? clamp01(mt / 0.7) : 0;
+      for (let i = 0; i < 2; i++) {
+        const q = at(...FIRE[i]);
+        const look = i ? Math.atan2(at(...FIRE[0]).x - q.x, at(...FIRE[0]).z - q.z) : toFire(q);
+        placeQ(i, q, dt, t, { turnTo: i && Math.sin(t * 0.4) > 0.3 ? look : toFire(q), reach: i === 0 ? Math.sin(pick * Math.PI) * 0.6 : 0 });
+      }
+      if (pick < 0.5) {
+        const w = at(...fireBall);
+        ball.position.set(w.x, 0.17, w.z);
+        shadow.position.set(w.x, 0.04, w.z);
+        shadow.material.opacity = 0.3;
+        ball.scale.setScalar(1);
+      } else carry(t);
+      if (mode === 'pickup' && mt >= 0.7) {
+        mode = 'walk';
+        mt = 0;
+      }
+      return;
+    }
+    if (mode === 'walk') {
+      const f = clamp01(mt / walkT);
+      for (let i = 0; i < 2; i++) {
+        // LeBeau lets Sir Wade lead by a step
+        const fi = i ? clamp01((mt - 0.35) / walkT) : f;
+        const [sx, sy] = along(walkPaths[i], sstep(fi, 0, 1));
+        placeQ(i, at(sx, sy), dt, t, { walk: fi < 1 ? 1 : 0 });
+        posA[i] = SX[i];
+        posN[i] = 0;
+      }
+      carry(t);
+      if (mt >= walkT + 0.6) {
+        serve = 0; // Sir Wade brought the ball, Sir Wade serves
+        mode = 'rally';
+        mt = 0;
+        passK = -1;
+        miss = null;
+      }
+      return;
+    }
 
     if (mode === 'rally') {
       const k = Math.floor(mt / H);
@@ -872,271 +955,278 @@ const tankLines = cycler(
   1,
 );
 
-// ---------------- the overgrown arcade (bottom) ----------------
-function neonSprite(text, color) {
+// ---------------- the Résumé Works (upper left) ----------------
+// A little steampunk shop: copper barrel roof, a boiler, pipes and gauges, two cogs turning over the
+// awning, steam from the stacks, and one framed résumé per role on the front of the counter.
+// It is built in its own frame (front = +Z, facing the fire) and turned into place.
+const SHOP_YAW = faceScreen(0.3, -1);
+const _qy = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), SHOP_YAW);
+// shop-local (x, z) to a world point
+function shopW(x, z) {
+  const c = at(SHOP.sx, SHOP.sy);
+  const v = new THREE.Vector3(x, 0, z).applyQuaternion(_qy);
+  return { x: c.x + v.x, z: c.z + v.z };
+}
+
+// a cog wheel in the XY plane, extruded along +Z
+function gearGeo(r, teeth, depth = 0.07, tooth = 0.1) {
+  const sh = new THREE.Shape();
+  for (let i = 0; i < teeth * 4; i++) {
+    const a = (i / (teeth * 4)) * TAU;
+    const rr = i % 4 < 2 ? r + tooth : r;
+    const x = Math.cos(a) * rr;
+    const y = Math.sin(a) * rr;
+    if (i) sh.lineTo(x, y);
+    else sh.moveTo(x, y);
+  }
+  const hole = new THREE.Path();
+  hole.absarc(0, 0, r * 0.28, 0, TAU, true);
+  sh.holes.push(hole);
+  for (let k = 0; k < 4; k++) {
+    // four spoke windows
+    const a0 = (k / 4) * TAU + 0.25;
+    const w = new THREE.Path();
+    w.absarc(Math.cos(a0 + 0.5) * r * 0.62, Math.sin(a0 + 0.5) * r * 0.62, r * 0.17, 0, TAU, true);
+    sh.holes.push(w);
+  }
+  const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false, curveSegments: 6 });
+  g.translate(0, 0, -depth / 2);
+  return g;
+}
+
+// a framed résumé page for the wall: a coloured header with the role, then lines of "text"
+function posterTexture(title, accent) {
   const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 128;
+  c.width = 128;
+  c.height = 176;
   const x = c.getContext('2d');
-  x.font = '700 84px Cinzel, serif';
+  x.fillStyle = '#e8dfc8';
+  x.fillRect(0, 0, 128, 176);
+  x.fillStyle = accent;
+  x.fillRect(0, 0, 128, 34);
+  x.fillStyle = '#f6efdc';
+  x.font = '700 16px Cinzel, serif';
   x.textAlign = 'center';
-  x.textBaseline = 'middle';
-  x.shadowColor = color;
-  x.shadowBlur = 26;
-  x.fillStyle = color;
-  x.fillText(text, 256, 68);
-  x.shadowBlur = 6;
-  x.fillStyle = '#fff4fb';
-  x.fillText(text, 256, 68);
+  x.fillText(title, 64, 23);
+  for (let i = 0; i < 12; i++) {
+    x.fillStyle = i % 4 === 0 ? accent : 'rgba(60,45,30,0.5)';
+    x.fillRect(12, 46 + i * 10, i % 4 === 0 ? 46 : 62 + ((i * 29) % 42), i % 4 === 0 ? 5 : 3);
+  }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }));
-  s.scale.set(3.2, 0.8, 1);
-  return s;
+  return t;
 }
 
-function screenTexture() {
-  const c = document.createElement('canvas');
-  c.width = 64;
-  c.height = 48;
-  const t = new THREE.CanvasTexture(c);
-  t.magFilter = THREE.NearestFilter;
-  t.minFilter = THREE.NearestFilter;
-  t.colorSpace = THREE.SRGBColorSpace;
-  return { c, x: c.getContext('2d'), t };
-}
-
-function cabinet(colour, screenMat) {
-  const g = new THREE.Group();
-  const m = lam(colour);
-  const dark = lam(0x121218);
-  part(g, new THREE.BoxGeometry(0.78, 1.55, 0.7), m, 0, 0.775, 0);
-  for (const s of [-1, 1]) part(g, new THREE.BoxGeometry(0.02, 1.2, 0.5), lam(0x4fd8d0, { emissive: 0x0a2a28 }), s * 0.4, 0.8, 0.02);
-  const rec = part(g, new THREE.BoxGeometry(0.64, 0.52, 0.06), dark, 0, 1.18, 0.34);
-  rec.rotation.x = -0.22;
-  const scr = part(g, new THREE.PlaneGeometry(0.54, 0.42), screenMat, 0, 1.18, 0.375, false);
-  scr.rotation.x = -0.22;
-  part(g, new THREE.BoxGeometry(0.8, 0.22, 0.24), lam(0xd8408a, { emissive: 0x401028 }), 0, 1.62, 0.24);
-  const cp = part(g, new THREE.BoxGeometry(0.8, 0.08, 0.34), m, 0, 0.93, 0.44);
-  cp.rotation.x = 0.35;
-  part(g, new THREE.CylinderGeometry(0.012, 0.012, 0.1, 5), dark, -0.18, 1.01, 0.45);
-  part(g, new THREE.SphereGeometry(0.03, 6, 4), lam(0xc02a2a), -0.18, 1.07, 0.45);
-  [0xf0c040, 0x3a8ad0, 0x40c060].forEach((c, i) => part(g, new THREE.CylinderGeometry(0.025, 0.025, 0.02, 6), lam(c), 0.05 + i * 0.09, 0.995, 0.46 - i * 0.005));
-  return { g, scr };
-}
-
-function buildArcade({ scene, b, addCol, updaters, interactables, rand }) {
-  const A = ARCADE;
-  const back = A.sy + A.hy - 0.1; // north wall, nearest the fire
-  const front = A.sy - A.hy + 0.1;
-  const wallR = Math.atan2(S(1, 0).z, S(1, 0).x);
-  const wallU = Math.atan2(S(0, 1).z, S(0, 1).x);
-  const w = (sx, sy, len, h, ang) => {
-    const q = at(sx, sy);
-    addCol(P.wall(b, q.x, q.z, len, h, ang, rand));
+function buildShop({ scene, b, addCol, updaters, interactables }) {
+  const qy = _qy;
+  const ql = new THREE.Quaternion();
+  const eu = new THREE.Euler();
+  // a batched part at shop-local (x, y, z), local rotation rot
+  const put = (geo, color, x, y, z, rot = [0, 0, 0], scale = 1, jitter = 0.06) => {
+    const w = shopW(x, z);
+    ql.setFromEuler(eu.set(rot[0], rot[1], rot[2])).premultiply(qy);
+    eu.setFromQuaternion(ql);
+    b.add(geo, color, { pos: [w.x, y, w.z], rot: [eu.x, eu.y, eu.z], scale, jitter });
   };
-  w(A.sx - 2.05, back, 2.1, 1.7, wallR);
-  w(A.sx + 2.05, back, 2.1, 1.7, wallR);
-  w(A.sx - A.hx + 0.1, A.sy + 0.6, 2.4, 1.1, wallU);
-  w(A.sx + A.hx - 0.1, A.sy + 0.9, 1.8, 1.0, wallU);
-  w(A.sx + 1.6, front, 1.4, 0.45, wallR);
-  const pl = at(A.sx - A.hx + 0.2, front + 0.2);
-  addCol(P.pillar(b, pl.x, pl.z, 1.0, true, rand));
-  const pr = at(A.sx + A.hx - 0.1, back);
-  addCol(P.pillar(b, pr.x, pr.z, 2.6, false, rand));
-  // broken floor tiles
-  for (let i = -2; i <= 2; i++)
-    for (let j = -1; j <= 1; j++) {
-      if (rand() < 0.3) continue;
-      const q = at(A.sx + i * 1.05 + (rand() - 0.5) * 0.1, A.sy - 0.2 + j * 1.05 + (rand() - 0.5) * 0.1);
-      b.add(new THREE.BoxGeometry(0.98, 0.04, 0.98), (i + j) % 2 ? 0x2c2c38 : 0x4a4652, { pos: [q.x, 0.03, q.z], rot: [0, Math.PI / 4 + (rand() - 0.5) * 0.15, (rand() - 0.5) * 0.04] });
-    }
+  // moving and glowing parts live in a group in the shop's frame
+  const g = new THREE.Group();
+  const c0 = at(SHOP.sx, SHOP.sy);
+  g.position.set(c0.x, 0, c0.z);
+  g.rotation.y = SHOP_YAW;
+  scene.add(g);
 
-  // the cabinets: four against the back wall facing out, one toppled, plus a claw machine and a pinball table
-  const live = screenTexture();
-  const screens = [];
-  const cabs = [
-    [-2.25, 0x2a2a48],
-    [-1.35, 0x48203a],
-    [1.35, 0x203a3c],
-    [2.25, 0x3a2a20],
+  const WOOD = 0x3a281c;
+  const WOOD2 = 0x6a4428;
+  const BRASS = 0xb8903f;
+  const COPPER = 0x9a5a32;
+  const PATINA = 0x5f8a74;
+  const IRON = 0x2b2a2c;
+  const half = Math.PI / 2;
+
+  // platform and building
+  put(new THREE.BoxGeometry(4.8, 0.14, 3.4), 0x4b4340, 0, 0.07, -0.2);
+  put(new THREE.BoxGeometry(4.8, 0.05, 0.08), BRASS, 0, 0.16, 1.48);
+  put(new THREE.BoxGeometry(3.8, 2.3, 1.7), WOOD, 0, 1.29, -0.95);
+  put(new THREE.BoxGeometry(3.62, 2.1, 0.06), 0x4a3424, 0, 1.25, -0.08);
+  for (const sx of [-1, 1]) put(new THREE.CylinderGeometry(0.09, 0.1, 2.4, 8), BRASS, sx * 1.9, 1.34, -0.1);
+  put(new THREE.BoxGeometry(3.95, 0.14, 0.12), BRASS, 0, 2.38, -0.06);
+  put(new THREE.BoxGeometry(3.95, 0.1, 0.1), BRASS, 0, 0.3, -0.06);
+  for (let k = 0; k < 9; k++) put(new THREE.SphereGeometry(0.03, 5, 4), 0xd8b060, -1.8 + k * 0.45, 2.38, 0.01, [0, 0, 0], 1, 0); // rivets
+  // copper barrel roof with brass ribs
+  put(new THREE.CylinderGeometry(1.05, 1.05, 4.1, 14, 1, false, 0, Math.PI), PATINA, 0, 2.44, -0.95, [0, 0, half]);
+  for (const x of [-1.7, 0, 1.7]) put(new THREE.CylinderGeometry(1.09, 1.09, 0.09, 14, 1, true, 0, Math.PI), BRASS, x, 2.44, -0.95, [0, 0, half]);
+  // smokestacks
+  put(new THREE.CylinderGeometry(0.2, 0.25, 1.5, 9), COPPER, 1.3, 3.2, -1.25);
+  put(new THREE.CylinderGeometry(0.31, 0.27, 0.14, 9), BRASS, 1.3, 3.98, -1.25);
+  put(new THREE.CylinderGeometry(0.12, 0.14, 1.0, 8), BRASS, -1.45, 3.05, -1.4);
+  put(new THREE.CylinderGeometry(0.18, 0.15, 0.1, 8), COPPER, -1.45, 3.58, -1.4);
+
+  // the sign board on the ridge
+  put(new THREE.BoxGeometry(4.2, 0.52, 0.07), 0x24180f, 0, 3.78, -0.92);
+  put(new THREE.BoxGeometry(4.3, 0.06, 0.1), BRASS, 0, 4.06, -0.92);
+  put(new THREE.BoxGeometry(4.3, 0.06, 0.1), BRASS, 0, 3.5, -0.92);
+  for (const x of [-1.6, 1.6]) put(new THREE.CylinderGeometry(0.035, 0.035, 0.5, 5), BRASS, x, 3.35, -0.92);
+  // the lettering is painted on the board itself, so it can never clip or float off it
+  const sc = document.createElement('canvas');
+  sc.width = 1024;
+  sc.height = 128;
+  const sx2 = sc.getContext('2d');
+  sx2.fillStyle = '#24180f';
+  sx2.fillRect(0, 0, 1024, 128);
+  sx2.font = '700 74px Cinzel, Georgia, serif';
+  sx2.textAlign = 'center';
+  sx2.textBaseline = 'middle';
+  sx2.shadowColor = 'rgba(255,170,60,0.85)';
+  sx2.shadowBlur = 18;
+  sx2.fillStyle = '#f4cc72';
+  sx2.fillText('RÉSUMÉ WORKS', 512, 72);
+  for (const x of [34, 990]) {
+    sx2.beginPath();
+    sx2.arc(x, 64, 12, 0, TAU);
+    sx2.fillStyle = '#b8903f';
+    sx2.fill();
+  }
+  const stex = new THREE.CanvasTexture(sc);
+  stex.colorSpace = THREE.SRGBColorSpace;
+  stex.anisotropy = 4;
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.16, 0.52), new THREE.MeshBasicMaterial({ map: stex, toneMapped: false }));
+  sign.position.set(0, 3.78, -0.88);
+  g.add(sign);
+  const signGlow = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: glowTexture('rgba(255,190,90,0.9)', 'rgba(255,140,40,0)', 64), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }),
+  );
+  signGlow.position.set(0, 3.8, -0.6);
+  signGlow.scale.set(4.6, 1.1, 1);
+  g.add(signGlow);
+
+  // awning on brass posts, with lighter stripes
+  put(new THREE.BoxGeometry(4.0, 0.06, 1.12), 0x6e4a2a, 0, 2.26, 0.55, [0.32, 0, 0]);
+  for (const x of [-1.4, -0.47, 0.47, 1.4]) put(new THREE.BoxGeometry(0.42, 0.02, 1.13), 0xb07a3a, x, 2.3, 0.55, [0.32, 0, 0], 1, 0.03);
+  for (const x of [-1.85, 1.85]) put(new THREE.CylinderGeometry(0.05, 0.06, 2.08, 6), BRASS, x, 1.04, 1.06);
+
+  // the counter: papers, a bell, a little typesetting press
+  put(new THREE.BoxGeometry(2.8, 0.9, 0.6), WOOD2, 0, 0.59, 0.75);
+  put(new THREE.BoxGeometry(3.0, 0.07, 0.72), BRASS, 0, 1.07, 0.75);
+  for (const x of [-1.4, -0.7, 0, 0.7, 1.4]) put(new THREE.BoxGeometry(0.06, 0.8, 0.04), BRASS, x, 0.58, 1.06);
+  [[-1.05, 0.7, 3], [-0.62, 0.8, 5], [0.95, 0.68, 2]].forEach(([x, z, n]) => {
+    for (let k = 0; k < n; k++) put(new THREE.BoxGeometry(0.34, 0.025, 0.26), 0xe8dcc0, x + (k % 2) * 0.02, 1.12 + k * 0.026, z, [0, (k % 3) * 0.08, 0], 1, 0.03);
+  });
+  put(new THREE.SphereGeometry(0.1, 10, 6, 0, TAU, 0, half), 0xd8b060, 1.25, 1.1, 0.85);
+  put(new THREE.BoxGeometry(0.52, 0.22, 0.36), IRON, 0.2, 1.21, 0.66);
+  put(new THREE.CylinderGeometry(0.06, 0.06, 0.6, 8), BRASS, 0.2, 1.37, 0.62, [0, 0, half]);
+
+  // boiler on the left, piped into the wall
+  put(new THREE.CylinderGeometry(0.46, 0.46, 1.4, 12), COPPER, -2.4, 0.84, -0.55);
+  put(new THREE.SphereGeometry(0.46, 12, 6, 0, TAU, 0, half), COPPER, -2.4, 1.54, -0.55);
+  for (const y of [0.4, 0.9, 1.4]) put(new THREE.CylinderGeometry(0.48, 0.48, 0.06, 12), BRASS, -2.4, y, -0.55);
+  put(new THREE.CylinderGeometry(0.07, 0.07, 0.6, 7), BRASS, -2.0, 1.25, -0.55, [0, 0, half]);
+  put(new THREE.TorusGeometry(0.14, 0.03, 5, 12), 0x8a2a20, -2.4, 1.0, -0.08); // valve wheel
+  // pipe up the right corner, over to the big stack
+  put(new THREE.CylinderGeometry(0.07, 0.07, 2.3, 7), COPPER, 2.06, 1.3, -0.35);
+  put(new THREE.SphereGeometry(0.1, 7, 5), BRASS, 2.06, 2.46, -0.35);
+  put(new THREE.CylinderGeometry(0.07, 0.07, 0.95, 7), COPPER, 2.06, 2.46, -0.82, [half, 0, 0]);
+  // crates, a barrel and a gas lamp
+  put(new THREE.BoxGeometry(0.55, 0.55, 0.55), 0x6a4a2c, 2.4, 0.42, 0.85, [0, 0.3, 0]);
+  put(new THREE.BoxGeometry(0.42, 0.42, 0.42), 0x7a5634, 2.45, 0.9, 0.8, [0, -0.2, 0]);
+  put(new THREE.CylinderGeometry(0.3, 0.27, 0.7, 10), 0x5a3c24, -2.35, 0.49, 1.0);
+  put(new THREE.CylinderGeometry(0.31, 0.31, 0.04, 10), IRON, -2.35, 0.7, 1.0);
+  put(new THREE.CylinderGeometry(0.05, 0.07, 2.3, 6), IRON, -2.65, 1.15, 1.75);
+  put(new THREE.CylinderGeometry(0.16, 0.1, 0.1, 6), IRON, -2.65, 2.32, 1.75);
+
+  // the résumés, framed on the front of the counter, one per role
+  const ROLES = [
+    ['AI / ML', '#3a5a8a'],
+    ['AI ENGINEER', '#2f6f6a'],
+    ['FWD DEPLOYED', '#8a5a2a'],
+    ['DATA', '#6a3a6a'],
   ];
-  cabs.forEach(([sx, col], i) => {
-    const mat = i === 2 ? basic(0xffffff, { map: live.t }) : basic(0x203040);
-    const { g, scr } = cabinet(col, mat);
-    const q = at(A.sx + sx, back - 0.75);
-    g.position.set(q.x, 0, q.z);
-    g.rotation.y = faceScreen(0, -1) + (rand() - 0.5) * 0.12;
-    scene.add(g);
-    addCol([{ x: q.x, z: q.z, r: 0.48 }]);
-    screens.push({ mat, i, scr });
-    // vines over the top and down a side
-    for (let k = 0; k < 4; k++)
-      b.add(new THREE.BoxGeometry(0.07, 0.06 + rand() * 0.5, 0.07), k % 2 ? 0x34503a : 0x2a4430, { pos: [q.x + (rand() - 0.5) * 0.6, 1.4 + rand() * 0.25, q.z + (rand() - 0.5) * 0.5], rot: [rand() * 0.4, rand(), rand() * 0.4] });
-    b.add(new THREE.IcosahedronGeometry(0.2, 0), 0x3a5a3a, { pos: [q.x + 0.2, 1.62, q.z - 0.1], scale: [1.2, 0.5, 1], rot: [rand(), rand(), rand()] });
+  ROLES.forEach(([title, accent], k) => {
+    const x = -1.05 + k * 0.7;
+    put(new THREE.BoxGeometry(0.58, 0.76, 0.03), 0x8a6a30, x, 0.6, 1.06);
+    const pm = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.68), new THREE.MeshLambertMaterial({ map: posterTexture(title, accent), emissive: 0x3a3020 }));
+    pm.position.set(x, 0.6, 1.08);
+    g.add(pm);
   });
-  // toppled cabinet, screen dark and cracked
-  {
-    const { g } = cabinet(0x30304a, basic(0x0a0c10));
-    const q = at(A.sx - 1.3, front + 0.75);
-    g.position.set(q.x, 0.4, q.z);
-    g.rotation.set(0, faceScreen(1, 0.3), Math.PI / 2);
-    scene.add(g);
-    addCol([
-      { x: q.x, z: q.z, r: 0.5 },
-      { x: q.x + S(0.6, 0.18).x, z: q.z + S(0.6, 0.18).z, r: 0.45 },
-    ]);
-    P.grassTuft(b, q.x + 0.5, q.z - 0.3, 1.1, rand);
-  }
-  // claw machine
-  const cl = new THREE.Group();
-  {
-    const q = at(A.sx + 2.3, A.sy - 0.9);
-    cl.position.set(q.x, 0, q.z);
-    cl.rotation.y = faceScreen(-1, 0);
-    scene.add(cl);
-    part(cl, new THREE.BoxGeometry(0.9, 0.8, 0.9), lam(0x5a2a5a), 0, 0.4, 0);
-    const glass = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.9, 0.86), new THREE.MeshLambertMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.18, depthWrite: false }));
-    glass.position.y = 1.25;
-    cl.add(glass);
-    part(cl, new THREE.BoxGeometry(0.92, 0.18, 0.92), lam(0xe0c050, { emissive: 0x3a2a08 }), 0, 1.79, 0);
-    [0xe07a9a, 0x7ac0e0, 0xe0d07a, 0x9ae07a, 0xc09ae0, 0xe0a07a].forEach((c, i) => part(cl, new THREE.SphereGeometry(0.11, 7, 5), lam(c), -0.25 + (i % 3) * 0.25, 0.9 + Math.floor(i / 3) * 0.12, -0.15 + Math.floor(i / 3) * 0.25));
-    addCol([{ x: q.x, z: q.z, r: 0.6 }]);
-  }
-  const claw = new THREE.Group();
-  cl.add(claw);
-  part(claw, new THREE.CylinderGeometry(0.01, 0.01, 0.4, 4), lam(0xb0b0b8), 0, 0.2, 0, false);
-  for (let k = 0; k < 3; k++) {
-    const pr2 = part(claw, new THREE.BoxGeometry(0.015, 0.12, 0.015), lam(0xb0b0b8), Math.cos((k * TAU) / 3) * 0.04, -0.03, Math.sin((k * TAU) / 3) * 0.04, false);
-    pr2.rotation.z = Math.cos((k * TAU) / 3) * 0.4;
-    pr2.rotation.x = -Math.sin((k * TAU) / 3) * 0.4;
-  }
-  // pinball table
-  {
-    const pg = new THREE.Group();
-    const q = at(A.sx - 2.25, A.sy - 0.9);
-    pg.position.set(q.x, 0, q.z);
-    pg.rotation.y = faceScreen(1, 0);
-    scene.add(pg);
-    for (const [lx, lz] of [
-      [-0.3, -0.6],
-      [0.3, -0.6],
-      [-0.3, 0.6],
-      [0.3, 0.6],
-    ])
-      part(pg, new THREE.BoxGeometry(0.06, 0.75, 0.06), lam(0x1a1a20), lx, 0.37, lz);
-    const tbl = part(pg, new THREE.BoxGeometry(0.7, 0.16, 1.4), lam(0x2a3a6a), 0, 0.82, 0);
-    tbl.rotation.x = 0.1;
-    const play = part(pg, new THREE.PlaneGeometry(0.6, 1.3), basic(0x2a1a50), 0, 0.91, 0, false);
-    play.rotation.x = -Math.PI / 2 + 0.1;
-    screens.push({ mat: play.material, i: 9 });
-    part(pg, new THREE.BoxGeometry(0.7, 0.55, 0.12), lam(0x2a3a6a), 0, 1.15, -0.72);
-    addCol([
-      { x: q.x, z: q.z, r: 0.45 },
-      { x: q.x + S(0, 0.5).x, z: q.z + S(0, 0.5).z, r: 0.4 },
-      { x: q.x - S(0, 0.5).x, z: q.z - S(0, 0.5).z, r: 0.4 },
-    ]);
+
+  // two cogs turning over the awning, and a pressure gauge whose needle twitches
+  const big = new THREE.Mesh(gearGeo(0.5, 12), lam(BRASS, { emissive: 0x1a1206 }));
+  big.position.set(-1.2, 2.72, -0.04);
+  big.castShadow = true;
+  const small = new THREE.Mesh(gearGeo(0.3, 8), lam(COPPER, { emissive: 0x140a04 }));
+  small.position.set(-0.43, 2.97, -0.02);
+  small.castShadow = true;
+  g.add(big, small);
+  const gauge = new THREE.Mesh(new THREE.CircleGeometry(0.15, 16), basic(0xe8dfc8));
+  gauge.position.set(1.62, 1.95, 0.0);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.025, 5, 16), lam(BRASS));
+  rim.position.copy(gauge.position);
+  const needle = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.12, 0.01), basic(0x8a1a10));
+  needle.geometry.translate(0, 0.05, 0);
+  needle.position.set(1.62, 1.95, 0.01);
+  g.add(gauge, rim, needle);
+
+  // lanterns under the awning and on the lamp post
+  const lampMat = basic(0xffc070);
+  const lamps = [[-1.3, 1.9, 0.95], [1.3, 1.9, 0.95], [-2.65, 2.45, 1.75]].map(([x, y, z]) => {
+    const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), lampMat);
+    m.position.set(x, y, z);
+    m.scale.set(1, 1.4, 1);
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }));
+    halo.scale.set(0.9, 0.9, 1);
+    m.add(halo);
+    g.add(m);
+    return halo;
+  });
+  const light = new THREE.PointLight(0xffaa55, 7, 7, 1.6);
+  light.position.set(0, 1.9, 1.2);
+  g.add(light);
+  const boilerGlow = new THREE.PointLight(0xff7a30, 2.5, 3, 1.8);
+  boilerGlow.position.set(-2.4, 0.6, 0.0);
+  g.add(boilerGlow);
+
+  // steam from the stacks
+  const steamTex = glowTexture('rgba(225,225,220,0.85)', 'rgba(200,200,200,0)', 64);
+  const puffs = [];
+  for (let k = 0; k < 9; k++) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: steamTex, transparent: true, opacity: 0, depthWrite: false }));
+    const stack = k % 3 === 2 ? [-1.45, 3.63, -1.4] : [1.3, 4.05, -1.25];
+    g.add(s);
+    puffs.push({ s, stack, off: k / 9 });
   }
 
-  // the neon sign over the doorway, and its glow
-  const sign = neonSprite('ARCADE', '#ff4fd8');
-  const sq = at(A.sx, back);
-  sign.position.set(sq.x, 2.55, sq.z);
-  scene.add(sign);
-  for (const s of [-1, 1]) {
-    const q = at(A.sx + s * 1.1, back);
-    b.add(new THREE.BoxGeometry(0.08, 2.4, 0.08), 0x2a2420, { pos: [q.x, 1.2, q.z] });
-  }
-  const pink = new THREE.PointLight(0xff4fd8, 5, 6.5, 1.6);
-  pink.position.set(sq.x, 2.2, sq.z);
-  scene.add(pink);
-  const tq = at(A.sx, A.sy + 0.4);
-  const teal = new THREE.PointLight(0x4fd8d0, 4, 5.5, 1.6);
-  teal.position.set(tq.x, 1.5, tq.z);
-  scene.add(teal);
+  // colliders and the counter
+  for (let x = -1.8; x <= 1.81; x += 0.6) addCol([{ ...shopW(x, -0.95), r: 0.85 }]);
+  for (const x of [-1.1, -0.4, 0.3, 1.0]) addCol([{ ...shopW(x, 0.78), r: 0.4 }]);
+  addCol([{ ...shopW(-2.4, -0.55), r: 0.55 }, { ...shopW(2.42, 0.85), r: 0.45 }, { ...shopW(-2.35, 1.0), r: 0.35 }, { ...shopW(-2.65, 1.75), r: 0.15 }]);
+  const front = shopW(0, 1.55);
+  interactables.push({ id: 'resumeshop', x: front.x, z: front.z, r: 1.9, y: 2.7, label: 'Browse the Résumé Works' });
 
-  // overgrowth: a young tree through the floor, moss, grass
-  const yt = at(A.sx + 0.9, front + 0.55);
-  addCol(P.oak(b, yt.x, yt.z, 0.55, rand));
-  for (let i = 0; i < 16; i++) {
-    const q = at(A.sx + (rand() - 0.5) * A.hx * 1.9, A.sy + (rand() - 0.5) * A.hy * 1.8);
-    if (rand() < 0.6) P.grassTuft(b, q.x, q.z, 0.8 + rand() * 0.5, rand);
-    else b.add(new THREE.IcosahedronGeometry(0.22, 0), 0x2f4a34, { pos: [q.x, 0.06, q.z], scale: [1.4, 0.35, 1.2], rot: [0, rand() * 3, 0] });
-  }
-
-  // the one cabinet that still works: a little bouncing-ball game, and INSERT COIN
-  let lastDraw = -1;
-  const ballS = { x: 20, y: 10, vx: 23, vy: 17 };
   updaters.push((dt, t) => {
-    const flick = Math.random() < 0.012 ? 0.15 : 1;
-    sign.material.opacity = (0.82 + Math.sin(t * 13) * 0.05) * flick;
-    pink.intensity = 5 * flick;
-    teal.intensity = 3.6 + Math.sin(t * 3) * 0.6;
-    screens.forEach(({ mat, i }) => {
-      if (i === 2) return;
-      const dead = i === 1 && Math.sin(t * 0.7) > 0.2;
-      const hue = (t * 0.04 + i * 0.27) % 1;
-      mat.color.setHSL(hue, 0.6, dead ? 0.03 : 0.22 + (Math.random() < 0.04 ? 0.25 : 0));
-    });
-    claw.position.set(Math.sin(t * 0.6) * 0.25, 1.62 - (Math.sin(t * 0.35) > 0.9 ? 0.4 : 0), Math.cos(t * 0.45) * 0.2);
-    if (t - lastDraw < 1 / 15) return;
-    const step = lastDraw < 0 ? 0 : t - lastDraw;
-    lastDraw = t;
-    const g = live.x;
-    ballS.x += ballS.vx * step;
-    ballS.y += ballS.vy * step;
-    if (ballS.x < 6 || ballS.x > 58) ballS.vx *= -1;
-    if (ballS.y < 4 || ballS.y > 34) ballS.vy *= -1;
-    ballS.x = Math.min(58, Math.max(6, ballS.x));
-    ballS.y = Math.min(34, Math.max(4, ballS.y));
-    g.fillStyle = '#081018';
-    g.fillRect(0, 0, 64, 48);
-    g.fillStyle = '#4fd8d0';
-    g.fillRect(2, Math.min(30, Math.max(2, ballS.y - 4)), 2, 9);
-    g.fillRect(60, Math.min(30, Math.max(2, ballS.y - 5)), 2, 9);
-    g.fillStyle = '#ffe070';
-    g.fillRect(Math.round(ballS.x), Math.round(ballS.y), 3, 3);
-    g.fillStyle = '#2a4050';
-    for (let y = 2; y < 40; y += 4) g.fillRect(31, y, 1, 2);
-    if (Math.floor(t * 1.6) % 2 === 0) {
-      g.fillStyle = '#ff4fd8';
-      g.font = '8px monospace';
-      g.textAlign = 'center';
-      g.fillText('INSERT COIN', 32, 45);
+    big.rotation.z = t * 0.6;
+    small.rotation.z = -t * 0.6 * (0.5 / 0.3) + 0.2;
+    needle.rotation.z = -0.6 + Math.sin(t * 0.7) * 0.5 + Math.sin(t * 9) * 0.05;
+    const flick = 0.9 + Math.sin(t * 11) * 0.05 + Math.sin(t * 6.3) * 0.05;
+    light.intensity = 7 * flick;
+    boilerGlow.intensity = 2.2 + Math.sin(t * 3) * 0.6;
+    lamps.forEach((h, k) => (h.material.opacity = 0.6 * flick + Math.sin(t * 5 + k) * 0.05));
+    signGlow.material.opacity = 0.3 + Math.sin(t * 1.5) * 0.05;
+    for (const p of puffs) {
+      const f = (t * 0.22 + p.off) % 1;
+      p.s.position.set(p.stack[0] + f * 0.6 + Math.sin(t + p.off * 9) * 0.1, p.stack[1] + f * 1.8, p.stack[2] + f * 0.2);
+      const sc = 0.35 + f * 1.1;
+      p.s.scale.set(sc, sc, 1);
+      p.s.material.opacity = Math.sin(f * Math.PI) * 0.45;
     }
-    live.t.needsUpdate = true;
-  });
-
-  buildGuardian({ scene, addCol, updaters, interactables });
-
-  const cab = at(A.sx + 1.35, back - 1.45);
-  interactables.push({
-    id: 'talk:cabinet',
-    x: cab.x,
-    z: cab.z,
-    r: 1.5,
-    y: 2.1,
-    label: 'Play the old cabinet',
-    talk: () => ({ name: 'An old arcade cabinet', title: 'Still plugged in, somehow', lines: cabinetLines() }),
-  });
-  const cq = at(A.sx + 1.55, A.sy - 0.9);
-  interactables.push({
-    id: 'talk:claw',
-    x: cq.x,
-    z: cq.z,
-    r: 1.3,
-    y: 2.2,
-    label: 'Try the claw machine',
-    talk: () => ({ name: 'The claw machine', title: 'Rigged since the old kingdom', lines: clawLines() }),
   });
 }
+
+// ---------------- the old guardian (by the Résumé Works) ----------------
 // The Guardian: an angular red-and-blue mechanical spider with a segmented abdomen,
-// glowing red optics, and eight articulated legs, patrolling the arcade floor.
+// glowing red optics, and eight articulated legs, patrolling its old beat beside the shop.
 function buildGuardian({ scene, addCol, updaters, interactables }) {
-  const A = ARCADE;
-  const P0 = at(A.sx - 2.25, A.sy + 0.1);
-  const P1 = at(A.sx - 1.15, A.sy + 0.1);
-  const LOOK = at(A.sx - 0.8, A.sy - A.hy - 2); // out over the ruins, towards whoever is watching
+  const P0 = shopW(-2.5, 2.45);
+  const P1 = shopW(-1.15, 2.7);
+  const LOOK = shopW(-1.2, 7); // out towards the fire, and whoever is coming
   const { red, RED_EYE, AMBER, bot, BODY_Y, body, eyeMat, mand, eyeLight, beam, beamMesh, BASE, legs } = makeSpiderBot();
   scene.add(bot);
 
@@ -1243,42 +1333,22 @@ function buildGuardian({ scene, addCol, updaters, interactables }) {
 }
 const guardianLines = cycler(
     [
-      'I was built by the Spider Order to guard these halls. Long after they vanished, my watch continues.',
+      'I was built by the Spider Order to guard this ground. Long after they vanished, my watch continues.',
 
-      'The ancient tunes must never fade. Every machine, every game, every memory... under my protection.',
+      'There used to be something here worth guarding. I forget what. I guard it anyway.',
 
       'Scanning... no hostile intent detected. You may pass, little human. Try not to break anything. I have enough repairs to do.',
 
-      'My creators are long gone, but their greatest invention remains. No, not me. The arcade, of course. Though I am rather impressive.'
+      'My creators are long gone, and so is whatever they built here. I remain. I am rather impressive, after all.'
     ],
   1,
 );
 
-const cabinetLines = cycler(
-  [
-    'The screen flickers awake. HIGH SCORES: 1. AKH 999,990. 2. AKH 998,410. 3. ZZZ 000,012.',
-    'Next to the third score, somebody has scratched: “Tank fell asleep on the start button.”',
-    'Carved into the side of the cabinet, in small careful letters: “one more run”.',
-    'You press START. CONTINUE? 9... 8... 7... You feel this cabinet has seen many late nights.',
-    'GAME OVER flashes across the screen, and then, very small: THANKS FOR PLAYING. It sounds sincere.',
-  ],
-  1,
-);
-const clawLines = cycler(
-  [
-    'You drop the claw. It closes gently around a plush, lifts it, and lets it go a moment before the chute. Classic.',
-    'A sun-faded sign on the glass reads: “WIN A PRIZE. PROBABLY NOT.”',
-    'This time the claw grabs something! It turns out to be another claw machine token.',
-  ],
-  1,
-);
-
-
 // ---------------- the hearth (centre): Akhilesh and his cats ----------------
 function buildHearth({ scene, b, addCol, updaters, interactables }) {
-  // Akhilesh, in the same grey as Autumn, sitting on his log by the fire
+  // the masked wanderer sitting on his log by the fire
   const seat = at(2.2, -0.7);
-  const akh = buildAdventurer(LOOKS.akhilesh);
+  const akh = buildAutumn();
   akh.root.position.set(seat.x, -0.33, seat.z);
   akh.root.rotation.y = faceScreen(-2.2, 0.7);
   akh.legs.forEach((l) => (l.rotation.x = -1.05));
@@ -1294,23 +1364,27 @@ function buildHearth({ scene, b, addCol, updaters, interactables }) {
   noteMesh.position.set(seat.x, 0.52, seat.z);
   scene.add(noteMesh);
 
-  // the cats: a tuxedo sitting up beside him, an orange one asleep on the end of the log
-  const tux = makeCat({ fur: 0x1c1c22, white: 0xe8e4dc });
+  // the cats: Bober Kulba (black) sitting up beside him, Snowbell (white) on her feet at the end of the log
+  const tux = makeCat({ fur: 0x1a1a1e, eyes: 0xf2b23a });
   const tq = at(2.85, -1.6);
   tux.g.position.set(tq.x, 0, tq.z);
   tux.g.scale.setScalar(1.35);
   tux.g.rotation.y = faceScreen(-0.5, -1);
   scene.add(tux.g);
-  addCol([{ x: tq.x, z: tq.z, r: 0.3 }]);
-  const org = makeCat({ fur: 0xd2782e, white: 0xf0d0a0, stripe: 0xa4541c, loaf: true });
+  const tuxCol = { x: tq.x, z: tq.z, r: 0.3 };
+  addCol([tuxCol]);
+  const org = makeCat({ fur: 0xe4e2dc, eyes: 0x5aaaff, nose: 0xd89aa0, stand: true });
   const oq = at(2.5, 0.12);
-  org.g.position.set(oq.x, 0.46, oq.z);
+  org.g.position.set(oq.x, 0.46, oq.z); // up on the end of the log
   org.g.scale.setScalar(1.35);
-  org.g.rotation.y = faceScreen(-1, -0.4);
+  org.g.rotation.y = faceScreen(-1, -0.6);
   scene.add(org.g);
 
+  // the four roads cleared: he has gone ahead to the Gate and left a note. The Gate won: he was
+  // Akhilesh all along, and he and his cats are gone from the fire for good.
   const away = () => ['forge', 'academy', 'dungeons', 'hall'].every(trialCleared) && !trialCleared('gate');
-  const it = { id: 'npc', x: seat.x, z: seat.z, r: 2.2, y: 2.2, label: 'Talk to Akhilesh', bust: bustFor('akhilesh', akh) };
+  const gone4good = () => trialCleared('gate');
+  const it = { id: 'npc', x: seat.x, z: seat.z, r: 2.2, y: 2.2, label: 'Talk to Autumn', bust: bustFor('autumn', akh) };
   const noteIt = {
     id: 'talk:akhnote',
     x: seat.x,
@@ -1321,7 +1395,7 @@ function buildHearth({ scene, b, addCol, updaters, interactables }) {
     talk: () => ({
       name: 'A note on the log',
       title: 'In a hurried hand',
-      lines: ['“Gone to the Eternal Gate. Someone has to guard the last road, and it may as well be me.”', '“Feed the cats if I’m late. Don’t let the orange one near the fire. — A.”'],
+      lines: ['“Gone to the Eternal Gate. Someone has to guard the last road, and it may as well be me.”', '“Feed the cats if I’m late. Don’t let Snowbell near the fire. — A.”'],
     }),
   };
   interactables.push(
@@ -1333,9 +1407,9 @@ function buildHearth({ scene, b, addCol, updaters, interactables }) {
       z: tq.z,
       r: 1.3,
       y: 1.0,
-      label: 'Pet the tuxedo cat',
-      bust: bustFor('tuxCat', tux),
-      talk: () => ({ name: 'The tuxedo cat', title: 'Dressed for a formal occasion, always', lines: tuxLines() }),
+      label: 'Pet Bober Kulba',
+      bust: bustFor('blackCat', tux),
+      talk: () => ({ name: 'Bober Kulba', title: 'The black cat · two amber eyes in the dark', lines: tuxLines() }),
     },
     {
       id: 'talk:orange',
@@ -1343,22 +1417,28 @@ function buildHearth({ scene, b, addCol, updaters, interactables }) {
       z: oq.z,
       r: 1.3,
       y: 1.1,
-      label: 'Pet the orange cat',
-      bust: bustFor('orangeCat', org),
-      talk: () => ({ name: 'The orange cat', title: 'Asleep, and planning to stay that way', lines: orangeLines() }),
+      label: 'Pet Snowbell',
+      bust: bustFor('greyCat', org),
+      talk: () => ({ name: 'Snowbell', title: 'The white cat · always on the move, never far away', lines: orangeLines() }),
     },
   );
 
   let wasAway = null;
   updaters.push((dt, t) => {
-    const gone = away();
-    if (gone !== wasAway) {
-      wasAway = gone;
+    const final = gone4good();
+    const gone = away() || final;
+    const key = final ? 'final' : gone ? 'away' : 'here';
+    if (key !== wasAway) {
+      wasAway = key;
       akh.root.visible = !gone;
-      noteMesh.visible = gone;
+      noteMesh.visible = gone && !final;
       col.r = gone ? 0 : 0.55;
       it.r = gone ? 0 : 2.2;
-      noteIt.r = gone ? 1.6 : 0;
+      noteIt.r = gone && !final ? 1.6 : 0;
+      // the cats go with him at the end
+      tux.g.visible = org.g.visible = !final;
+      tuxCol.r = final ? 0 : 0.3;
+      for (const ci of interactables) if (ci.id === 'talk:tux' || ci.id === 'talk:orange') ci.r = final ? 0 : 1.3;
     }
     // Akhilesh breathes, watches the fire, and looks up at whoever comes close
     const pl = life.player;
@@ -1377,33 +1457,37 @@ function buildHearth({ scene, b, addCol, updaters, interactables }) {
     tux.tail.rotation.y = Math.sin(t * 1.4) * 0.25;
     tux.head.rotation.y = Math.sin(t * 0.4) * 0.5 + (Math.sin(t * 0.13) > 0.8 ? 0.6 : 0);
     tux.head.rotation.z = Math.sin(t * 0.9) > 0.95 ? 0.15 : 0;
-    org.body.scale.y = 0.12 * (1 + Math.sin(t * 1.6) * 0.06);
-    org.tail.rotation.y = Math.sin(t * 0.5) * 0.06;
+    org.body.scale.y = 0.12 * (1 + Math.sin(t * 1.6) * 0.04);
+    org.tail.rotation.y = Math.sin(t * 1.1) * 0.3;
+    org.head.rotation.y = Math.sin(t * 0.3) * 0.4;
   });
 }
 const tuxLines = cycler(
   [
-    'The tuxedo cat sits very upright, as if it’s in charge of the fire. It probably is.',
-    'It accepts exactly three pets, then looks at you as if to say: that will do.',
-    'It slow-blinks at you. In cat, that means you can stay.',
+    'Bober Kulba sits very upright by the fire, amber eyes half closed. He is clearly in charge here.',
+    'He accepts exactly three pets, then looks at you as if to say: that will do.',
+    'He slow-blinks at you. In cat, that means you can stay.',
   ],
   1,
 );
 const orangeLines = cycler(
   [
-    'The orange cat is curled into a warm loaf on the end of the log, purring loud enough to hear over the fire.',
-    'You pet it. It stretches one paw towards the fire, then thinks better of it, and goes back to sleep.',
-    'One eye opens. It sees you. The eye closes again. You have been approved.',
+    'Snowbell winds round your boots once, twice, then goes back to watching the fire with pale blue eyes.',
+    'You pet her. She leans into your hand, purring, then wanders three steps away and sits as if nothing happened.',
+    'She stares at the masked man on the log for a long moment, then at you. She seems to be comparing notes.',
   ],
   1,
 );
 
 // ---------------- entry point ----------------
 export const life = { player: null };
+// Sir Wade and Monsieur LeBeau: wait() keeps them by the campfire, play() sends them to the court
+export const volley = { wait: () => {}, play: () => {} };
 export function buildCampLife(ctx) {
+  buildShop(ctx);
   buildCourt(ctx);
   buildBeach(ctx);
   buildKitchen(ctx);
-  buildArcade(ctx);
+  buildGuardian(ctx);
   buildHearth(ctx);
 }

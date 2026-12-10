@@ -548,7 +548,9 @@ export class Combat {
   fire(p, dir, a, owner) {
     const mesh = new THREE.Mesh(
       owner !== 'player'
-        ? new THREE.IcosahedronGeometry(0.2, 0)
+        ? a.shape === 'skull'
+          ? new THREE.IcosahedronGeometry(0.21, 1).scale(1, 0.92, 1.08)
+          : new THREE.IcosahedronGeometry(0.2, 0)
         : a.shape === 'star'
           ? starGeo()
           : a.shape === 'arrow'
@@ -567,8 +569,26 @@ export class Combat {
       mesh.rotation.y = Math.atan2(dir.x, dir.z); // point along its flight
       glow.scale.set(0.5, 0.5, 1);
     }
+    if (a.shape === 'skull') {
+      // a glowing green skull: a jaw and two dark eye sockets on the cranium, facing where it flies
+      const dark = new THREE.MeshBasicMaterial({ color: 0x06140a });
+      const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.08, 0.14), mesh.material);
+      jaw.position.set(0, -0.16, 0.06);
+      mesh.add(jaw);
+      for (const sx of [-1, 1]) {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 5), dark);
+        eye.position.set(sx * 0.075, 0.02, 0.17);
+        mesh.add(eye);
+      }
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.06, 3), dark);
+      nose.position.set(0, -0.06, 0.2);
+      nose.rotation.x = Math.PI;
+      mesh.add(nose);
+      glow.scale.set(1.1, 1.1, 1);
+      mesh.rotation.y = Math.atan2(dir.x, dir.z);
+    }
     this.scene.add(mesh);
-    this.shots.push({ mesh, vx: dir.x * a.speed, vz: dir.z * a.speed, speed: a.speed, life: a.range / a.speed, dmg: a.dmg, owner, pierce: a.pierce || 0, homing: a.homing, hitSet: new Set(), boomerang: a.boomerang, out: a.range / a.speed, spin: a.shape === 'star' || a.kind === 'chakram', splash: a.splash, color: a.color });
+    this.shots.push({ mesh, vx: dir.x * a.speed, vz: dir.z * a.speed, speed: a.speed, life: a.range / a.speed, dmg: a.dmg, owner, pierce: a.pierce || 0, homing: a.homing, hitSet: new Set(), boomerang: a.boomerang, out: a.range / a.speed, spin: a.shape === 'star' || a.kind === 'chakram', face: a.shape === 'skull', splash: a.splash, color: a.color });
     if (a.boomerang) this.shots.at(-1).life = 6;
   }
 
@@ -891,6 +911,7 @@ export class Combat {
         }
       }
       if (s.spin) s.mesh.rotation.y += dt * 18;
+      if (s.face) s.mesh.rotation.y = Math.atan2(s.vx, s.vz);
       s.mesh.position.x += s.vx * dt;
       s.mesh.position.z += s.vz * dt;
       const x = s.mesh.position.x;

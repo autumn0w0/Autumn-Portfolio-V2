@@ -16,13 +16,17 @@ import { textSprite } from './effects.js';
 // 1. LOOKS: colours for buildAdventurer. Change a value here and the character changes everywhere.
 // ============================================================================================
 export const LOOKS = {
-  // the playable character, "The Wanderer": a hooded knight (buildWanderer), so different keys
+  // the playable character, "The Wanderer": a hooded knight (buildWanderer), so different keys:
   //   steel: armour plates   steelDark: shaded plates and joints   trim: the brass edging and studs
   //   cloth: hood, cloak, scarf and tabard   clothDark: their inside   leather: belts and pouches
   //   under: the padding between plates   eyes: the glow behind the visor
-  wanderer: { steel: 0x7b7f88, steelDark: 0x4b4e56, trim: 0xb48c4c, cloth: 0x7a2629, clothDark: 0x4c171b, leather: 0x6e4a2e, under: 0x221f24, eyes: 0xa8ecff },
-  // Akhilesh by the fire; Autumn in the final trial wears the same
-  akhilesh: { cloak: 0x707076, trim: 0xd0d4da, leather: 0x4a4a50, boots: 0x26262a, pack: false, lantern: false, eyes: 0xffa040 },
+  wanderer: { steel: 0xa8a59c, steelDark: 0x6e6c68, trim: 0x3e4249, cloth: 0x2c4485, clothDark: 0x131d3d, leather: 0x5a4230, under: 0x1f2026, eyes: 0xa8ecff }, // aged-silver plate, dark-steel details, a midnight-blue hood and cape
+  // Autumn, the masked wanderer by the fire (buildAutumn): coat and hood, their inside, two patch
+  // colours, tunic, scarf, trousers, leather, boots, skin, the mask and its shading, the buckles
+  autumn: { cloth: 0x515056, clothDark: 0x27262a, patch: 0x6a5a4a, patch2: 0x3c3b40, tunic: 0x64636a, scarf: 0x2f2e33, trousers: 0x2a292d, leather: 0x6e4c34, leatherDark: 0x4a3324, boots: 0x5a4332, skin: 0xd1a27f, mask: 0xddd6bf, maskShade: 0xb3ab94, metal: 0x9a9890 },
+  // Akhilesh, at the very end (buildAkhilesh): blackened plate, bronze trim, mail, the deep-red hood,
+  // cloak and tabard, the crown, the mask, and the colours of his two eyes and spirits
+  akhilesh: { steel: 0x3a3a40, steelDark: 0x26262b, trim: 0x9a7a4a, mail: 0x2e2e33, cloth: 0x5c1c20, clothDark: 0x2a0c0e, leather: 0x4a3222, crown: 0x8c8c94, mask: 0xddd6bf, maskShade: 0xb3ab94, fire: 0xff8a2a, ice: 0x7fd8ff },
   // the three keepers have their own models (makeArchivist, makeSmith, makeGuardianKnight), so their own keys
   archivist: { robe: 0x2c3247, robeDark: 0x1e2232, mantle: 0x4e4234, trim: 0x6a5640, panel: 0x433440, rune: 0x8a7458, skin: 0xc49a80, beard: 0x9d9a94, eyes: 0xa8e4ff, leather: 0x5e3e26, iron: 0x6a6c72, paper: 0xd8cba4, book: 0x6a3e26, boots: 0x3e2c20 },
   smith: { skin: 0xd59f80, hair: 0x3e2c22, shirt: 0x55555a, apron: 0x6b4630, patch: 0x7f5b3e, leather: 0x4a3224, trousers: 0x2c2828, boots: 0x33261e, iron: 0x5c5e64, wood: 0x7a5434 },
@@ -46,6 +50,7 @@ export const LOOKS = {
 //   fit    true: back off until the whole outline fits across (long or wide creatures)
 // ============================================================================================
 export const BUSTS = {
+  autumn: { face: 'head' },
   akhilesh: { face: 'head' },
   archivist: {},
   smith: {},
@@ -57,8 +62,8 @@ export const BUSTS = {
   nibbles: { frame: 1, fit: true },
   tank: { frame: 0.85 },
   spiderBot: { frame: 1 },
-  tuxCat: { frame: 1, focus: [0, 0, 0.15] },
-  orangeCat: { frame: 1.1, focus: [0, 0, 0.22] },
+  blackCat: { frame: 1, focus: [0, 0, 0.15] },
+  greyCat: { frame: 1, fit: true },
 };
 
 // bustFor('anky', anky): the portrait settings for a model. `model` is the Object3D itself or
@@ -1410,7 +1415,7 @@ export function makeTank() {
   return { root, body, head };
 }
 
-// ---------------- the spider guardian of the arcade ----------------
+// ---------------- the spider guardian ----------------
 export function makeSpiderBot() {
   const SCALE = 1.2;
 
@@ -1506,15 +1511,25 @@ export function makeSpiderBot() {
 }
 
 // ---------------- the cats ----------------
-export function makeCat({ fur, white = null, stripe = null, loaf = false }) {
+// sitting up (default), curled into a loaf (asleep), or standing on all fours (stand)
+export function makeCat({ fur, white = null, stripe = null, loaf = false, stand = false, eyes = 0xc8e060, nose = 0xd88a90 }) {
   const g = new THREE.Group();
   const F = lam(fur);
   const W = white ? lam(white) : F;
-  const eye = basic(0xc8e060);
+  const eye = basic(eyes);
   const head = new THREE.Group();
   g.add(head);
   let body;
-  if (!loaf) {
+  if (stand) {
+    body = part(g, new THREE.SphereGeometry(1, 9, 7), F, 0, 0.27, -0.02);
+    body.scale.set(0.13, 0.12, 0.25);
+    part(g, new THREE.SphereGeometry(1, 7, 5), W, 0, 0.3, 0.18).scale.set(0.1, 0.11, 0.1); // chest
+    for (const [x, z] of [[-0.065, 0.15], [0.065, 0.15], [-0.07, -0.16], [0.07, -0.16]]) {
+      part(g, new THREE.CylinderGeometry(0.03, 0.026, 0.22, 5), F, x, 0.11, z);
+      part(g, new THREE.SphereGeometry(0.032, 6, 4), W, x, 0.02, z + 0.015);
+    }
+    head.position.set(0, 0.42, 0.29);
+  } else if (!loaf) {
     body = part(g, new THREE.SphereGeometry(1, 9, 7), F, 0, 0.2, 0);
     body.scale.set(0.15, 0.21, 0.17);
     part(g, new THREE.SphereGeometry(1, 9, 7), F, 0, 0.1, -0.04).scale.set(0.17, 0.12, 0.19);
@@ -1531,7 +1546,7 @@ export function makeCat({ fur, white = null, stripe = null, loaf = false }) {
   }
   part(head, new THREE.SphereGeometry(0.115, 9, 7), F).scale.set(1.05, 0.95, 1);
   part(head, new THREE.SphereGeometry(0.055, 7, 5), W, 0, -0.035, 0.09).scale.set(1.2, 0.8, 0.8);
-  part(head, new THREE.BoxGeometry(0.025, 0.018, 0.015), lam(0xd88a90), 0, -0.01, 0.13, false);
+  part(head, new THREE.BoxGeometry(0.025, 0.018, 0.015), lam(nose), 0, -0.01, 0.13, false);
   for (const s of [-1, 1]) {
     const ear = part(head, new THREE.ConeGeometry(0.045, 0.09, 4), F, s * 0.065, 0.1, -0.01);
     ear.rotation.z = -s * 0.3;
@@ -1547,10 +1562,590 @@ export function makeCat({ fur, white = null, stripe = null, loaf = false }) {
   const tail = new THREE.Group();
   g.add(tail);
   const n = 7;
+  if (stand) {
+    // straight out behind, then up and over at the tip
+    tail.position.set(0, 0.3, -0.25);
+    for (let i = 0; i < 9; i++) {
+      const u = i / 8;
+      part(tail, new THREE.SphereGeometry(0.034 - i * 0.0015, 6, 4), F, Math.sin(u * 2) * 0.04, Math.sin(u * 1.6) * 0.12 - 0.04 + u * u * 0.1, -u * 0.36);
+    }
+    return { g, head, body, tail };
+  }
   for (let i = 0; i < n; i++) {
     const a = -Math.PI / 2 - 0.2 + (i / (n - 1)) * (loaf ? 2.4 : 2.0);
     const rr = loaf ? 0.22 : 0.2;
     part(tail, new THREE.SphereGeometry(0.036 - i * 0.002, 6, 4), i > n - 3 && white && !loaf ? W : F, Math.cos(a) * rr, 0.04 + (loaf ? 0.04 : i * 0.01), Math.sin(a) * rr);
   }
   return { g, head, body, tail };
+}
+
+// ============================================================================================
+// Autumn, the dragon and Akhilesh (from Akhilesh's own concept art, December 2026)
+// ============================================================================================
+
+// the cracked, bone-white mask Autumn and Akhilesh share: long and narrow, a ridge of a nose,
+// small slanted eye holes. eyes = [right, left] materials; cracks = [x, y, rotation, length]
+function crackedMask(add, head, M, eyes, cracks) {
+  add(head, new THREE.SphereGeometry(0.15, 8, 6), M.void, 0, -0.01, 0); // the dark inside of the hood
+  const face = add(head, new THREE.CylinderGeometry(0.122, 0.062, 0.34, 8, 1, false, -Math.PI / 2, Math.PI), M.mask, 0, -0.03, 0.07);
+  face.scale.z = 0.95;
+  face.rotation.x = -0.05;
+  const nose = add(head, new THREE.OctahedronGeometry(0.05, 0), M.maskShade, 0, -0.035, 0.18);
+  nose.scale.set(0.45, 2.3, 0.55);
+  for (const s of [-1, 1]) {
+    const hollow = add(head, new THREE.BoxGeometry(0.05, 0.12, 0.02), M.maskShade, s * 0.058, -0.085, 0.13);
+    hollow.rotation.set(-0.15, s * 0.6, s * 0.12); // cheek planes
+    const eye = add(head, new THREE.BoxGeometry(0.06, 0.026, 0.02), eyes[s < 0 ? 0 : 1], s * 0.05, 0.035, 0.17);
+    eye.rotation.set(0, s * 0.4, s * 0.3);
+    eye.castShadow = false;
+  }
+  for (const [x, y, rz, l] of cracks) {
+    const c = add(head, new THREE.BoxGeometry(0.006, l, 0.01), M.void, x, y, 0.185 - Math.abs(x) * 0.5);
+    c.rotation.z = rz;
+    c.castShadow = false;
+  }
+}
+
+// ---------------- Autumn: the masked wanderer by the fire ----------------
+// A hooded traveller in a cracked bone-white mask: a long, patched, ragged grey coat over a grey
+// tunic, a layered tattered capelet and scarf, a leather strap across the chest, a satchel and
+// pouches, a small silver pendant, dark trousers and folded leather boots. Bare hands.
+// Same skeleton as the Wanderer, so Player and every pose in campLife.js and trials.js fit him.
+export function buildAutumn(look = LOOKS.autumn) {
+  const L = { ...LOOKS.autumn, ...look };
+  const { root, body, torso, head, legs, arms, add } = skeleton();
+  const D = { side: THREE.DoubleSide };
+  const M = {
+    cloth: mat(L.cloth, D),
+    clothDark: mat(L.clothDark, D),
+    patch: mat(L.patch, D),
+    patch2: mat(L.patch2, D),
+    tunic: mat(L.tunic, D),
+    scarf: mat(L.scarf, D),
+    trousers: mat(L.trousers),
+    leather: mat(L.leather),
+    leatherDark: mat(L.leatherDark),
+    boots: mat(L.boots),
+    skin: mat(L.skin),
+    mask: mat(L.mask),
+    maskShade: mat(L.maskShade),
+    metal: mat(L.metal),
+    void: mat(0x050506),
+  };
+
+  // ---- legs: dark trousers with a knee patch, tall boots with folded, ragged cuffs ----
+  legs.forEach((pivot, i) => {
+    const s = i ? 1 : -1;
+    add(pivot, new THREE.BoxGeometry(0.17, 0.38, 0.19), M.trousers, 0, -0.19, 0);
+    add(pivot, new THREE.BoxGeometry(0.12, 0.1, 0.02), i ? M.patch : M.patch2, s * 0.01, -0.33, 0.1);
+    add(pivot, new THREE.CylinderGeometry(0.1, 0.092, 0.34, 7), M.boots, 0, -0.55, 0.01);
+    add(pivot, tatter(new THREE.CylinderGeometry(0.118, 0.115, 0.12, 8, 1, true), 0.05, 4 + i), M.boots, 0, -0.38, 0.01);
+    add(pivot, new THREE.CylinderGeometry(0.104, 0.104, 0.03, 7), M.leatherDark, 0, -0.62, 0.01); // strap
+    add(pivot, new THREE.BoxGeometry(0.03, 0.04, 0.02), M.metal, s * 0.07, -0.62, 0.07); // its buckle
+    add(pivot, new THREE.BoxGeometry(0.19, 0.11, 0.28), M.boots, 0, -0.75, 0.05); // foot
+    add(pivot, new THREE.BoxGeometry(0.2, 0.03, 0.29), M.leatherDark, 0, -0.8, 0.05); // sole
+  });
+
+  // ---- torso: grey tunic, crossed collar, pendant, belt, strap, pouches ----
+  add(torso, new THREE.CylinderGeometry(0.21, 0.24, 0.62, 8), M.tunic, 0, 0.33, 0);
+  for (const s of [-1, 1]) {
+    const lap = add(torso, new THREE.BoxGeometry(0.035, 0.3, 0.02), M.clothDark, s * 0.06, 0.5, 0.22);
+    lap.rotation.z = s * 0.45; // the crossed V of the collar
+  }
+  add(torso, new THREE.TorusGeometry(0.09, 0.006, 3, 10, Math.PI), M.leatherDark, 0, 0.56, 0.2).rotation.z = Math.PI; // cord
+  const pend = add(torso, new THREE.OctahedronGeometry(0.04, 0), M.metal, 0, 0.44, 0.24);
+  pend.scale.set(0.9, 1.4, 0.4);
+  // tunic skirt below the belt, ragged
+  add(torso, tatter(new THREE.CylinderGeometry(0.24, 0.27, 0.34, 10, 1, true), 0.12, 6), M.tunic, 0, -0.12, 0);
+  // belt, buckle and the loose end hanging down the front
+  add(torso, new THREE.CylinderGeometry(0.255, 0.255, 0.07, 8), M.leather, 0, 0.1, 0);
+  add(torso, new THREE.BoxGeometry(0.08, 0.07, 0.03), M.metal, 0.02, 0.1, 0.25);
+  add(torso, new THREE.BoxGeometry(0.04, 0.24, 0.02), M.leather, 0.03, -0.06, 0.26);
+  const tip = add(torso, new THREE.ConeGeometry(0.025, 0.06, 4), M.metal, 0.03, -0.2, 0.26);
+  tip.rotation.z = Math.PI;
+  // a second, looser belt slung low
+  const low = add(torso, new THREE.CylinderGeometry(0.265, 0.265, 0.05, 8), M.leatherDark, 0, 0.02, 0);
+  low.rotation.z = -0.14;
+  // the strap across the chest, from the right shoulder to the left hip, with two buckles
+  const strap = add(torso, new THREE.BoxGeometry(0.06, 0.62, 0.025), M.leather, 0.02, 0.38, 0.235);
+  strap.rotation.z = -0.62;
+  add(strap, new THREE.BoxGeometry(0.075, 0.045, 0.02), M.metal, 0, 0.14, 0.012);
+  add(strap, new THREE.BoxGeometry(0.075, 0.045, 0.02), M.metal, 0, -0.06, 0.012);
+  // a strap down the right side to the satchel
+  add(torso, new THREE.BoxGeometry(0.05, 0.5, 0.025), M.leather, -0.2, 0.36, 0.17).rotation.y = -0.6;
+  const satchel = add(torso, new THREE.BoxGeometry(0.15, 0.15, 0.08), M.leather, -0.25, 0.03, 0.17);
+  satchel.rotation.y = -0.7;
+  add(satchel, new THREE.BoxGeometry(0.155, 0.07, 0.085), M.leatherDark, 0, 0.045, 0.003);
+  add(satchel, new THREE.BoxGeometry(0.02, 0.03, 0.01), M.metal, 0, 0.02, 0.046);
+  const pouch = add(torso, new THREE.BoxGeometry(0.1, 0.12, 0.07), M.leather, 0.23, 0.06, 0.15);
+  pouch.rotation.y = 0.7;
+  add(pouch, new THREE.BoxGeometry(0.105, 0.04, 0.075), M.leatherDark, 0, 0.045, 0.003);
+
+  // ---- the long coat: open at the front, falling to mid-shin, torn and patched ----
+  const C0 = Math.PI * 0.17;
+  const coatGeo = tatter(new THREE.CylinderGeometry(0.27, 0.5, 1.15, 16, 3, true, C0, Math.PI * 2 - C0 * 2), 0.26, 9);
+  const coat = mesh(coatGeo, M.cloth, 0, 0.1, -0.01);
+  torso.add(coat);
+  const lining = mesh(new THREE.CylinderGeometry(0.26, 0.48, 1.05, 16, 1, true, C0 + 0.05, Math.PI * 2 - C0 * 2 - 0.1), M.clothDark, 0, 0.04, 0);
+  coat.add(lining);
+  // patches: [angle round the coat (0 = front), height, w, h]
+  for (const [a, y, w, h, k] of [[0.9, -0.2, 0.16, 0.14, 0], [2.4, 0.05, 0.18, 0.16, 1], [-1.2, -0.32, 0.14, 0.18, 0], [-2.6, -0.1, 0.2, 0.14, 1], [3.1, 0.25, 0.14, 0.12, 0], [1.6, 0.3, 0.12, 0.1, 1]]) {
+    const r = 0.27 + (0.5 - 0.27) * ((0.575 - y) / 1.15) + 0.006;
+    const p = add(coat, new THREE.BoxGeometry(w, h, 0.012), k ? M.patch : M.patch2, Math.sin(a) * r, y, Math.cos(a) * r);
+    p.rotation.set(-0.19 * Math.cos(0), a, 0);
+    p.rotation.order = 'YXZ';
+    p.rotation.x = -0.2;
+  }
+  // the layered, tattered capelet over the shoulders
+  add(torso, tatter(new THREE.CylinderGeometry(0.2, 0.43, 0.36, 12, 1, true), 0.12, 11), M.cloth, 0, 0.52, 0);
+  add(torso, tatter(new THREE.CylinderGeometry(0.19, 0.4, 0.3, 12, 1, true, Math.PI * 0.5, Math.PI), 0.1, 12), M.patch2, 0, 0.47, -0.02);
+  // the scarf, wound high round the neck
+  add(torso, new THREE.CylinderGeometry(0.15, 0.24, 0.2, 10), M.scarf, 0, 0.68, 0.01);
+  add(torso, tatter(new THREE.CylinderGeometry(0.2, 0.26, 0.16, 8, 1, true, -Math.PI * 0.4, Math.PI * 0.8), 0.07, 13), M.scarf, 0, 0.6, 0.02);
+
+  // ---- head: a pointed hood round a cracked, bone-white mask ----
+  crackedMask(add, head, M, [M.void, M.void], [[0.03, 0.1, 0.4, 0.06], [0.05, 0.0, -0.25, 0.06], [0.04, -0.08, 0.15, 0.09]]);
+  const hood = add(head, new THREE.SphereGeometry(0.24, 10, 8, Math.PI * 0.78, Math.PI * 1.44), M.cloth, 0, 0.02, -0.01);
+  hood.scale.set(1, 1.2, 1.1);
+  add(head, new THREE.SphereGeometry(0.225, 10, 8, Math.PI * 0.78, Math.PI * 1.44), M.clothDark, 0, 0.02, -0.01).scale.set(0.97, 1.17, 1.07);
+  const peak = add(head, new THREE.ConeGeometry(0.13, 0.26, 6), M.cloth, 0, 0.25, -0.06);
+  peak.rotation.x = -0.35;
+
+  // ---- arms: long ragged sleeves, a patch, bare hands ----
+  arms.forEach((pivot, i) => {
+    const s = i ? 1 : -1;
+    add(pivot, new THREE.SphereGeometry(0.095, 7, 5), M.cloth, 0, -0.03, 0); // shoulder
+    add(pivot, new THREE.CylinderGeometry(0.085, 0.075, 0.42, 7), M.cloth, 0, -0.24, 0);
+    add(pivot, tatter(new THREE.CylinderGeometry(0.09, 0.098, 0.1, 8, 1, true), 0.05, 20 + i), M.cloth, 0, -0.43, 0);
+    add(pivot, new THREE.BoxGeometry(0.1, 0.12, 0.02), M.patch, s * 0.02, -0.18, 0.08).rotation.y = s * 0.3;
+    add(pivot, new THREE.BoxGeometry(0.075, 0.12, 0.09), M.skin, 0, -0.54, 0.01); // hand
+    add(pivot, new THREE.BoxGeometry(0.025, 0.06, 0.03), M.skin, -s * 0.045, -0.53, 0.04); // thumb
+  });
+
+  return { root, body, torso, head, legs, arms, cloak: coat, light: null, core: null };
+}
+
+// ---------------- Akhilesh: the developer, at the very end ----------------
+// A crowned knight in blackened plate with bronze edging under a deep-red hood, wearing the same
+// cracked mask as Autumn: one eye burns orange, the other ice-blue. A rune split between fire and
+// ice glows on the breastplate; clawed gauntlets, chain mail at the joints, a torn dark-red tabard.
+// Behind him, two spirit dragons (fire and ice) and four spectral swords hang in the air (`aura`,
+// animated by aura.update(t)). Same skeleton as the Wanderer, so Player fights with it unchanged.
+export function buildAkhilesh(look = LOOKS.akhilesh) {
+  const L = { ...LOOKS.akhilesh, ...look };
+  const { root, body, torso, head, legs, arms, add } = skeleton();
+  const D = { side: THREE.DoubleSide };
+  const M = {
+    steel: mat(L.steel),
+    steelDark: mat(L.steelDark),
+    trim: mat(L.trim),
+    mail: mat(L.mail),
+    cloth: mat(L.cloth, D),
+    clothDark: mat(L.clothDark, D),
+    leather: mat(L.leather),
+    crown: mat(L.crown),
+    mask: mat(L.mask),
+    maskShade: mat(L.maskShade),
+    void: mat(0x050506),
+    fire: basic(L.fire),
+    ice: basic(L.ice),
+  };
+  const rivet = (parent, x, y, z) => add(parent, new THREE.SphereGeometry(0.018, 4, 3), M.trim, x, y, z);
+
+  // ---- legs: mail, plated thighs, spiked knee cops, greaves and pointed sabatons ----
+  legs.forEach((pivot, i) => {
+    const s = i ? 1 : -1;
+    add(pivot, new THREE.BoxGeometry(0.18, 0.36, 0.2), M.mail, 0, -0.18, 0);
+    add(pivot, new THREE.BoxGeometry(0.2, 0.24, 0.06), M.steel, 0, -0.15, 0.08);
+    add(pivot, new THREE.BoxGeometry(0.21, 0.025, 0.07), M.trim, 0, -0.27, 0.08);
+    const knee = add(pivot, new THREE.OctahedronGeometry(0.1, 0), M.steel, 0, -0.38, 0.07);
+    knee.scale.set(1.1, 1, 0.8);
+    rivet(pivot, 0, -0.38, 0.15);
+    add(pivot, new THREE.CylinderGeometry(0.105, 0.09, 0.32, 6), M.steelDark, 0, -0.58, 0.01);
+    add(pivot, new THREE.BoxGeometry(0.1, 0.26, 0.05), M.steel, 0, -0.57, 0.09); // shin plate
+    add(pivot, new THREE.BoxGeometry(0.21, 0.11, 0.26), M.steelDark, 0, -0.75, 0.04);
+    const toe = add(pivot, new THREE.ConeGeometry(0.1, 0.16, 4), M.steel, 0, -0.76, 0.22);
+    toe.rotation.set(Math.PI / 2, Math.PI / 4, 0);
+    toe.scale.set(1, 1, 0.55);
+    const fin = add(pivot, new THREE.ConeGeometry(0.035, 0.13, 3), M.steel, s * 0.11, -0.4, 0.02);
+    fin.rotation.z = -s * Math.PI / 2;
+  });
+
+  // ---- torso: breastplate with the fire-and-ice rune, mail, the belt and its emblem ----
+  add(torso, new THREE.CylinderGeometry(0.22, 0.24, 0.6, 8), M.mail, 0, 0.32, 0);
+  const chest = add(torso, new THREE.CylinderGeometry(0.31, 0.26, 0.52, 8), M.steel, 0, 0.42, 0.01);
+  chest.scale.z = 0.86;
+  const keel = add(torso, new THREE.OctahedronGeometry(0.15, 0), M.steelDark, 0, 0.38, 0.2);
+  keel.scale.set(1, 1.4, 0.4);
+  add(torso, new THREE.CylinderGeometry(0.21, 0.31, 0.035, 8), M.trim, 0, 0.67, 0).scale.z = 0.86;
+  add(torso, new THREE.CylinderGeometry(0.265, 0.265, 0.035, 8), M.trim, 0, 0.17, 0).scale.z = 0.88;
+  // the rune: a crown-like sigil, orange on his right, ice-blue on his left
+  for (const s of [-1, 1]) {
+    const m = s < 0 ? M.fire : M.ice;
+    const g = (w, h, x, y, rz) => {
+      const o = add(torso, new THREE.BoxGeometry(w, h, 0.012), m, s * x, y, 0.272);
+      o.rotation.z = s * rz;
+      o.castShadow = false;
+      return o;
+    };
+    g(0.016, 0.22, 0.012, 0.42, 0); // the spine of the sigil
+    g(0.016, 0.12, 0.06, 0.5, 0.5);
+    g(0.016, 0.1, 0.1, 0.42, -0.4);
+    g(0.016, 0.09, 0.05, 0.34, -0.6);
+    g(0.06, 0.016, 0.07, 0.56, 0.2);
+    // cracks of light running out from it
+    g(0.01, 0.1, 0.15, 0.5, 1.1);
+    g(0.01, 0.08, 0.12, 0.3, -1.0);
+  }
+  const core = add(torso, new THREE.OctahedronGeometry(0.035, 0), basic(0xfff0d0), 0, 0.42, 0.285);
+  core.castShadow = false;
+  // belt with a bronze emblem
+  add(torso, new THREE.CylinderGeometry(0.28, 0.28, 0.08, 8), M.leather, 0, 0.11, 0).scale.z = 0.9;
+  const emb = add(torso, new THREE.OctahedronGeometry(0.08, 0), M.trim, 0, 0.1, 0.25);
+  emb.scale.set(1, 1.1, 0.35);
+  add(torso, new THREE.BoxGeometry(0.04, 0.04, 0.02), M.steelDark, 0, 0.1, 0.28);
+  // tassets
+  for (const [x, ry] of [[-0.17, 0.45], [0.17, -0.45]]) {
+    const plate = add(torso, new THREE.BoxGeometry(0.15, 0.22, 0.035), M.steel, x, -0.05, 0.2);
+    plate.rotation.set(-0.1, ry, 0);
+    add(plate, new THREE.BoxGeometry(0.16, 0.025, 0.04), M.trim, 0, -0.1, 0);
+    rivet(plate, 0, 0.05, 0.02);
+  }
+  // torn dark-red tabard down the front, and the long ragged cloak behind
+  add(torso, tatter(new THREE.CylinderGeometry(0.17, 0.22, 0.62, 8, 1, true, -Math.PI * 0.2, Math.PI * 0.4), 0.22, 31), M.cloth, 0, -0.22, 0).scale.z = 1.25;
+  const C0 = Math.PI * 0.32;
+  const cloak = mesh(tatter(new THREE.CylinderGeometry(0.3, 0.62, 1.25, 16, 3, true, C0, Math.PI * 2 - C0 * 2), 0.4, 33), M.cloth, 0, 0.08, -0.03);
+  torso.add(cloak);
+  cloak.add(mesh(new THREE.CylinderGeometry(0.29, 0.58, 1.1, 16, 1, true, C0 + 0.05, Math.PI * 2 - C0 * 2 - 0.1), M.clothDark, 0, 0.07, 0));
+  // gorget
+  add(torso, new THREE.CylinderGeometry(0.15, 0.24, 0.16, 8), M.steelDark, 0, 0.72, 0);
+
+  // ---- head: red hood, the cracked mask with burning eyes, a spiked crown ----
+  crackedMask(add, head, M, [M.fire, M.ice], [[-0.03, 0.1, -0.4, 0.07], [-0.055, -0.05, 0.3, 0.1], [0.05, -0.09, -0.2, 0.08]]);
+  // a wisp of blue flame trailing back from the ice eye
+  const wisp = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.16, 4), new THREE.MeshBasicMaterial({ color: L.ice, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  wisp.position.set(0.1, 0.06, 0.14);
+  wisp.rotation.z = -1.25;
+  head.add(wisp);
+  const hood = add(head, new THREE.SphereGeometry(0.245, 10, 8, Math.PI * 0.78, Math.PI * 1.44), M.cloth, 0, 0.01, -0.01);
+  hood.scale.set(1, 1.15, 1.1);
+  add(head, new THREE.SphereGeometry(0.23, 10, 8, Math.PI * 0.78, Math.PI * 1.44), M.clothDark, 0, 0.01, -0.01).scale.set(0.97, 1.12, 1.07);
+  // the crown: a band with five spikes, the middle one tallest
+  const crown = new THREE.Group();
+  crown.position.set(0, 0.2, 0.02);
+  crown.rotation.x = -0.12;
+  head.add(crown);
+  add(crown, new THREE.CylinderGeometry(0.17, 0.18, 0.06, 10, 1, true), M.crown, 0, 0, 0);
+  for (const [a, h] of [[0, 0.3], [0.55, 0.22], [-0.55, 0.22], [1.15, 0.16], [-1.15, 0.16], [2.2, 0.13], [-2.2, 0.13], [Math.PI, 0.13]]) {
+    const sp = add(crown, new THREE.ConeGeometry(0.035, h, 4), M.crown, Math.sin(a) * 0.17, h / 2 + 0.02, Math.cos(a) * 0.17);
+    sp.rotation.set(Math.cos(a) * 0.12, 0, -Math.sin(a) * 0.12);
+  }
+  add(crown, new THREE.OctahedronGeometry(0.025, 0), M.trim, 0, 0.0, 0.18);
+
+  // ---- arms: three-plated pauldrons with rivets, mail, vambraces, clawed gauntlets ----
+  arms.forEach((pivot, i) => {
+    const s = i ? 1 : -1;
+    add(pivot, new THREE.CylinderGeometry(0.075, 0.07, 0.42, 6), M.mail, 0, -0.22, 0);
+    for (let k = 0; k < 3; k++) {
+      const pad = add(pivot, new THREE.SphereGeometry(0.19 - k * 0.025, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.55), k ? M.steelDark : M.steel, s * (0.03 + k * 0.01), 0.02 - k * 0.075, 0);
+      pad.rotation.z = -s * (0.3 + k * 0.08);
+      add(pad, new THREE.TorusGeometry(0.17 - k * 0.025, 0.012, 3, 14), M.trim, 0, 0.055, 0).rotation.x = Math.PI / 2;
+    }
+    for (const a of [-0.6, 0, 0.6]) rivet(pivot, s * 0.12 + Math.sin(a) * 0.05, 0.06, Math.cos(a) * 0.1);
+    add(pivot, new THREE.OctahedronGeometry(0.08, 0), M.steel, 0, -0.3, -0.02).scale.set(1, 1, 1.2); // elbow
+    add(pivot, new THREE.CylinderGeometry(0.085, 0.072, 0.2, 6), M.steel, 0, -0.42, 0);
+    for (const y of [-0.33, -0.51]) add(pivot, new THREE.CylinderGeometry(0.088, 0.088, 0.025, 6), M.trim, 0, y, 0);
+    add(pivot, new THREE.BoxGeometry(0.12, 0.1, 0.13), M.steelDark, 0, -0.56, 0.01);
+    for (let k = 0; k < 4; k++) {
+      const claw = add(pivot, new THREE.ConeGeometry(0.016, 0.1, 4), M.steel, (k - 1.5) * 0.028, -0.65, 0.05);
+      claw.rotation.x = Math.PI + 0.35;
+    }
+  });
+
+  // ---- the aura: two spirit dragons and four spectral swords ----
+  const aura = new THREE.Group();
+  body.add(aura);
+  const spirit = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+  const spirits = [];
+  for (const s of [-1, 1]) {
+    const col = s < 0 ? L.fire : L.ice;
+    const Mx = spirit(col, 0.24);
+    const Mb = spirit(col, 0.42);
+    const g = new THREE.Group();
+    g.position.set(s * 0.55, 1.75, -0.3);
+    g.rotation.y = -s * 0.25;
+    aura.add(g);
+    // a roaring dragon head in profile, facing outward, on a curling neck of smoke: a flat
+    // silhouette (it reads from the front and from the game's high camera), an outer glow and a
+    // brighter core, plus a white eye
+    const hd = new THREE.Group();
+    hd.scale.set(s * 1.2, 1.2, 1.2); // drawn facing +x (outward on his left); mirrored for the right
+    g.add(hd);
+    const P = [
+      [-0.05, -0.9], [-0.2, -0.5], [-0.1, -0.2], [-0.15, 0.05], // the back of the neck
+      [-0.3, 0.12], [-0.08, 0.2], [-0.26, 0.38], [0.0, 0.34], // mane spikes
+      [-0.14, 0.66], [0.1, 0.4], // a horn sweeping back
+      [0.25, 0.42], [0.33, 0.47], [0.38, 0.38], // skull and brow
+      [0.76, 0.3], [0.82, 0.24], [0.79, 0.19], // snout and nose
+      [0.72, 0.19], [0.68, 0.13], [0.62, 0.18], [0.57, 0.12], [0.52, 0.17], // upper teeth
+      [0.34, 0.1], // the corner of the mouth
+      [0.42, 0.0], [0.46, 0.05], [0.51, -0.02], [0.56, 0.03], [0.61, -0.05], [0.68, -0.09], // lower teeth, jaw open
+      [0.52, -0.17], [0.3, -0.14], // under the jaw
+      [0.25, -0.3], [0.18, -0.2], [0.14, -0.43], [0.06, -0.35], // spikes down the throat
+      [0.1, -0.6], [0.03, -0.9],
+    ];
+    for (const [sc, mm, z] of [[1, Mx, 0], [0.82, Mb, 0.02]]) {
+      const sh = new THREE.Shape();
+      P.forEach(([x, y], k) => (k ? sh.lineTo : sh.moveTo).call(sh, x * sc + 0.08 * (1 - sc), y * sc + 0.1 * (1 - sc)));
+      const o = new THREE.Mesh(new THREE.ShapeGeometry(sh), mm);
+      o.position.z = z;
+      hd.add(o);
+    }
+    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.025, 0.01), basic(0xffffff));
+    eye.position.set(0.36, 0.33, 0.04);
+    eye.rotation.z = -0.3;
+    hd.add(eye);
+    // two swords below it, blades down and outward
+    for (let k = 0; k < 2; k++) {
+      const sw = new THREE.Group();
+      sw.position.set(s * (0.15 + k * 0.05), -0.75 - k * 0.35, 0.05);
+      sw.rotation.z = -s * (1.05 + k * 0.25);
+      g.add(sw);
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.5, 0.012), Mb);
+      blade.position.y = 0.27;
+      sw.add(blade);
+      const pt = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.1, 4), Mb);
+      pt.position.y = 0.57;
+      pt.scale.z = 0.3;
+      sw.add(pt);
+      sw.add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.03, 0.03), Mb));
+      const grip = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.12, 0.025), Mx);
+      grip.position.y = -0.07;
+      sw.add(grip);
+    }
+    const light = new THREE.PointLight(col, 3, 4, 1.6);
+    light.position.set(0, -0.2, 0.2);
+    g.add(light);
+    spirits.push({ g, hd, light, Mx, Mb, base: g.position.clone(), s });
+  }
+  aura.update = (t) => {
+    for (const p of spirits) {
+      p.g.position.y = p.base.y + Math.sin(t * 1.3 + p.s) * 0.06;
+      p.hd.rotation.z = Math.sin(t * 2.1 + p.s) * 0.06;
+      const f = 0.85 + Math.sin(t * 9 + p.s * 2) * 0.08 + Math.sin(t * 23) * 0.05;
+      p.Mx.opacity = 0.24 * f;
+      p.Mb.opacity = 0.42 * f;
+      p.light.intensity = 3 * f;
+    }
+    wisp.scale.y = 1 + Math.sin(t * 17) * 0.25;
+  };
+
+  return { root, body, torso, head, legs, arms, cloak, light: null, core, aura };
+}
+
+// ---------------- the Twin Dragon of the Last Watch ----------------
+// Two heads on one armoured black body: the black head breathes fire (amber eyes, jaws open), the
+// grey one is ice (pale-blue eyes). Spiked plates on the chest and shoulders, a row of bone spikes
+// down the back and tail, torn bat wings with finger bones and a hook at each wrist.
+// Built in the terrace's units (about 6 tall). Front is +Z. The neck segments and heads are left
+// for the trial to place every frame (heads[i].neck, heads[i].g), as the old single head was.
+export function makeTwinDragon() {
+  const root = new THREE.Group();
+  const M = {
+    scale: lam(0x2e2d33),
+    scaleDark: lam(0x1d1c21),
+    plate: lam(0x45434b),
+    plateDark: lam(0x34323a),
+    bone: lam(0xb2a690),
+    grey: lam(0x807f86),
+    greyPale: lam(0xaaa9ad),
+    wing: lam(0x4a3c3e, { side: THREE.DoubleSide }),
+    wingBone: lam(0x242228),
+    mouth: lam(0x5c1818),
+  };
+  const put = (parent, geo, m, x = 0, y = 0, z = 0) => part(parent, geo, m, x, y, z);
+  const dodec = (parent, m, x, y, z, sx, sy, sz) => {
+    const o = put(parent, new THREE.DodecahedronGeometry(1, 0), m, x, y, z);
+    o.scale.set(sx, sy, sz);
+    return o;
+  };
+  const spike = (parent, m, x, y, z, r, h, rx = 0, rz = 0) => {
+    const o = put(parent, new THREE.ConeGeometry(r, h, 4), m, x, y, z);
+    o.rotation.set(rx, 0, rz);
+    return o;
+  };
+
+  // ---- body: plated chest, spiked shoulders, spikes down the spine ----
+  const torso = dodec(root, M.scale, 0, 2.7, -0.2, 2.4, 1.9, 3.2);
+  dodec(root, M.plate, 0, 2.3, 1.9, 1.8, 1.4, 1.2); // breastplate
+  const band = put(root, new THREE.BoxGeometry(2.6, 0.4, 0.5), M.plateDark, 0, 2.0, 2.8);
+  band.rotation.x = -0.3;
+  for (const s of [-1, 1]) {
+    const v = put(root, new THREE.BoxGeometry(1.6, 0.35, 0.4), M.plateDark, s * 0.6, 2.6, 2.75);
+    v.rotation.set(-0.3, 0, s * -0.5); // the V across the chest
+    dodec(root, M.plate, s * 1.9, 3.2, 1.3, 1.0, 0.85, 1.0); // pauldron
+    spike(root, M.bone, s * 2.3, 3.9, 1.4, 0.18, 0.8, 0, -s * 0.6);
+    spike(root, M.bone, s * 2.7, 3.3, 1.5, 0.15, 0.6, 0, -s * 1.1);
+    spike(root, M.bone, s * 1.9, 2.4, 2.4, 0.14, 0.5, 1.2, 0);
+  }
+  for (let k = 0; k < 7; k++) spike(root, M.bone, 0, 4.5 - Math.abs(k - 2) * 0.12, 1.0 - k * 0.75, 0.22 - k * 0.012, 0.8 - k * 0.04, -0.35, 0);
+
+  // ---- legs: armoured thighs, plated shins with spikes, clawed feet ----
+  for (const [x, z, front] of [[-1.9, 1.9, 1], [1.9, 1.9, 1], [-1.8, -2.0, 0], [1.8, -2.0, 0]]) {
+    const s = Math.sign(x);
+    dodec(root, front ? M.plate : M.scale, x, 2.0, z, 0.9, 1.25, 1.0);
+    const shin = put(root, new THREE.CylinderGeometry(0.42, 0.52, 1.8, 6), M.scale, x * 1.04, 0.95, z + 0.25);
+    shin.rotation.x = 0.18;
+    const guard = put(root, new THREE.BoxGeometry(0.7, 1.2, 0.25), M.plateDark, x * 1.04, 1.05, z + 0.72);
+    guard.rotation.x = 0.18;
+    spike(root, M.bone, x * 1.04 + s * 0.45, 1.3, z + 0.3, 0.1, 0.45, 0, -s * 1.3);
+    spike(root, M.bone, x * 1.04 + s * 0.42, 0.85, z + 0.4, 0.09, 0.38, 0, -s * 1.3);
+    put(root, new THREE.BoxGeometry(1.0, 0.36, 1.1), M.scaleDark, x * 1.04, 0.18, z + 0.6);
+    for (let k = -1.5; k <= 1.5; k++) spike(root, M.bone, x * 1.04 + k * 0.26, 0.14, z + 1.25, 0.1, 0.5, Math.PI / 2 + 0.25, 0);
+  }
+
+  // ---- tail: tapering segments sweeping round to one side, spiked along the top and at the tip ----
+  const tail = [];
+  for (let k = 0; k < 10; k++) {
+    const u = k / 9;
+    const g = new THREE.Group();
+    g.position.set(Math.sin(u * 2.2) * 2.2, 2.0 - u * 1.4, -3.2 - k * 0.95);
+    root.add(g);
+    dodec(g, M.scale, 0, 0, 0, 0.85 - u * 0.6, 0.75 - u * 0.5, 0.75 - u * 0.45);
+    spike(g, M.bone, 0, 0.7 - u * 0.45, 0, 0.13 - u * 0.07, 0.55 - u * 0.3, -0.4, 0);
+    if (k > 5) for (const s of [-1, 1]) spike(g, M.bone, s * (0.4 - u * 0.25), 0, 0, 0.07, 0.35, 0, -s * 1.3);
+    tail.push(g);
+  }
+  spike(tail[9], M.bone, 0, 0, -0.35, 0.16, 0.8, -Math.PI / 2, 0);
+
+  // ---- wings: membrane with ragged scallops and two tears, finger bones, a hook at the wrist ----
+  const wings = [-1, 1].map((s) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(s * 1.6, 4.0, 0.2);
+    root.add(pivot);
+    const w = new THREE.Group();
+    w.scale.set(s * 0.9, 0.9, 0.9);
+    w.rotation.set(-0.75, s * 0.3, 0);
+    pivot.add(w);
+    const WR = [2.6, 3.6]; // wrist
+    const tips = [[7.2, 3.2], [6.8, 0.2], [5.2, -1.9], [3.1, -2.7]];
+    const sh = new THREE.Shape();
+    sh.moveTo(0, -0.4);
+    sh.lineTo(1.2, 2.4);
+    sh.lineTo(...WR);
+    const scallop = [[5.9, 1.9], [5.3, -0.3], [3.9, -1.2], [1.6, -1.1]];
+    const jag = [[0.25, -0.3], [-0.2, 0.25], [0.3, 0.2], [-0.25, -0.2]];
+    tips.forEach((tp, i) => {
+      sh.lineTo(...tp);
+      const [sx, sy] = scallop[i];
+      const nx = i < 3 ? tips[i + 1] : [0, -0.4];
+      // two little tears on the way to the scallop and one after it
+      sh.lineTo((tp[0] + sx) / 2 + jag[i][0], (tp[1] + sy) / 2 + jag[i][1]);
+      sh.lineTo((tp[0] + sx) / 2 + 0.15, (tp[1] + sy) / 2 - 0.3);
+      sh.lineTo(sx, sy);
+      sh.lineTo((sx + nx[0]) / 2 - 0.2, (sy + nx[1]) / 2 + 0.25);
+    });
+    sh.lineTo(0, -0.4);
+    for (const [cx, cy, r] of [[4.6, 1.2, 0.3], [3.0, -0.9, 0.22]]) {
+      const hole = new THREE.Path();
+      hole.moveTo(cx - r, cy);
+      hole.lineTo(cx, cy + r * 0.8);
+      hole.lineTo(cx + r * 1.2, cy + 0.05);
+      hole.lineTo(cx + 0.05, cy - r);
+      hole.lineTo(cx - r, cy);
+      sh.holes.push(hole);
+    }
+    const memb = new THREE.Mesh(new THREE.ShapeGeometry(sh), M.wing);
+    memb.castShadow = true;
+    w.add(memb);
+    const bone = (ax, ay, bx, by, r) => {
+      const len = Math.hypot(bx - ax, by - ay);
+      const o = put(w, new THREE.CylinderGeometry(r * 0.7, r, len, 5), M.wingBone, (ax + bx) / 2, (ay + by) / 2, 0.06);
+      o.rotation.z = Math.atan2(by - ay, bx - ax) - Math.PI / 2;
+      return o;
+    };
+    bone(0, 0, 1.2, 2.4, 0.22);
+    bone(1.2, 2.4, WR[0], WR[1], 0.18);
+    put(w, new THREE.DodecahedronGeometry(0.25, 0), M.wingBone, WR[0], WR[1], 0.06);
+    for (const tp of tips) {
+      bone(WR[0], WR[1], tp[0], tp[1], 0.09);
+      const c = spike(w, M.bone, tp[0], tp[1], 0.06, 0.07, 0.35, 0, 0);
+      c.rotation.z = Math.atan2(tp[1] - WR[1], tp[0] - WR[0]) - Math.PI / 2;
+    }
+    // the hook at the wrist, curling up and back over
+    const hook = new THREE.Group();
+    hook.position.set(WR[0], WR[1] + 0.15, 0.06);
+    w.add(hook);
+    spike(hook, M.wingBone, 0, 0.35, 0, 0.15, 0.7, 0, -0.35);
+    spike(hook, M.bone, 0.32, 0.78, 0, 0.08, 0.45, 0, -1.3);
+    return pivot;
+  });
+
+  // ---- the two heads ----
+  function makeHead(kind) {
+    const fire = kind === 'fire';
+    const skin = fire ? M.scale : M.grey;
+    const pale = fire ? M.plate : M.greyPale;
+    const dark = fire ? M.scaleDark : M.plate;
+    const eyeCol = fire ? 0xffa526 : 0x9be6ff;
+    const g = new THREE.Group();
+    const h = new THREE.Group(); // the head itself, a little bigger than the old one
+    h.scale.setScalar(1.3);
+    g.add(h);
+    dodec(h, skin, 0, 0, 0, 0.62, 0.52, 0.75); // skull
+    const snout = put(h, new THREE.CylinderGeometry(0.26, 0.45, 1.3, 6), skin, 0, -0.08, 1.0);
+    snout.rotation.x = Math.PI / 2;
+    snout.scale.z = 0.75;
+    for (const s of [-1, 1]) {
+      // brow ridge over each eye, slanted in a scowl
+      const br = put(h, new THREE.BoxGeometry(0.42, 0.14, 0.5), dark, s * 0.3, 0.3, 0.45);
+      br.rotation.set(0.2, -s * 0.25, s * 0.35);
+      const eye = put(h, new THREE.BoxGeometry(0.2, 0.08, 0.06), basic(eyeCol), s * 0.36, 0.17, 0.66, false);
+      eye.rotation.set(0, s * 0.45, s * 0.3);
+      put(h, new THREE.BoxGeometry(0.08, 0.05, 0.05), M.scaleDark, s * 0.12, 0.08, 1.63, false); // nostril
+      // two big horns sweeping back, a smaller pair below, spikes down the cheek
+      const horn = new THREE.Group();
+      horn.position.set(s * 0.32, 0.38, -0.25);
+      horn.rotation.set(-0.85, 0, -s * 0.25);
+      h.add(horn);
+      put(horn, new THREE.CylinderGeometry(0.1, 0.17, 0.7, 5), M.bone, 0, 0.35, 0);
+      const t2 = put(horn, new THREE.ConeGeometry(0.1, 0.65, 5), M.bone, 0, 0.95, 0.12);
+      t2.rotation.x = 0.45;
+      spike(h, M.bone, s * 0.48, 0.1, -0.3, 0.07, 0.5, -1.3, -s * 0.4);
+      for (let k = 0; k < 3; k++) spike(h, dark, s * (0.45 + k * 0.03), -0.2 - k * 0.08, 0.1 - k * 0.25, 0.07, 0.38, -1.4, -s * 0.7);
+      // upper teeth along the snout
+      for (let k = 0; k < 4; k++) spike(h, M.bone, s * (0.25 - k * 0.025), -0.32, 1.45 - k * 0.27, 0.04, 0.16, Math.PI, 0);
+    }
+    for (let k = 0; k < 3; k++) spike(h, dark, 0, 0.42 - k * 0.05, 0.1 - k * 0.3, 0.07, 0.3, -0.6, 0); // crest
+    // lower jaw, its teeth and a red mouth
+    const jaw = new THREE.Group();
+    jaw.position.set(0, -0.3, 0.2);
+    h.add(jaw);
+    const lj = put(jaw, new THREE.CylinderGeometry(0.2, 0.36, 1.35, 6), pale, 0, -0.06, 0.72);
+    lj.rotation.x = Math.PI / 2;
+    lj.scale.z = 0.45;
+    put(jaw, new THREE.BoxGeometry(0.42, 0.06, 1.1), M.mouth, 0, 0.06, 0.7);
+    for (const s of [-1, 1]) for (let k = 0; k < 4; k++) spike(jaw, M.bone, s * (0.2 - k * 0.025), 0.12, 1.25 - k * 0.27, 0.035, 0.15, 0, 0);
+    put(h, new THREE.BoxGeometry(0.44, 0.06, 1.1), M.mouth, 0, -0.3, 0.9);
+    const glow = new THREE.PointLight(fire ? 0xff8a3d : 0x8fd8ff, 0, 8, 1.6);
+    glow.position.set(0, -0.3, 2.0);
+    g.add(glow);
+    // the neck: segments with a pale belly plate and a spike, placed by the trial each frame
+    const neck = [];
+    for (let k = 0; k < 6; k++) {
+      const n = new THREE.Group();
+      root.add(n);
+      dodec(n, skin, 0, 0, 0, 0.66 - k * 0.04, 0.6 - k * 0.04, 0.62 - k * 0.04);
+      dodec(n, pale, 0, -0.08, 0.32 - k * 0.02, 0.44 - k * 0.03, 0.4 - k * 0.03, 0.25);
+      spike(n, M.bone, 0, 0.6 - k * 0.04, -0.15, 0.1, 0.4, -0.5, 0);
+      neck.push(n);
+    }
+    root.add(g);
+    return { g, jaw, glow, neck, kind };
+  }
+  const heads = [makeHead('fire'), makeHead('ice')];
+
+  const mats = new Set(Object.values(M));
+  root.traverse((o) => o.material?.emissive && mats.add(o.material));
+  return { root, torso, torsoY: 1.9, wings, tail, heads, mats: [...mats] };
 }
