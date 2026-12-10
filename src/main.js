@@ -538,7 +538,9 @@ function interact() {
   if (!near || busy) return;
   player.interact();
   const key = near.id.split(':')[0];
+  ui.setSpeaker(near.bust); // the dialogue box shows this model's bust
   handlers[key]?.(near);
+  ui.setSpeaker(null);
 }
 
 const panels = {

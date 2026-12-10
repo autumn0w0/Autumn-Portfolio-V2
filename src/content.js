@@ -540,7 +540,15 @@ export const experience = [
   {
     org: 'Redacted',
     nda: true,
-    echo: ['Sphere in hand. Pal in sight.', 'Some things are better left uncaught.'],
+    echo: ["Some other day, pal. World's a big place.", 'Ask me again some other year.'],
+    roles: [{ title: 'Under NDA', meta: 'Details under NDA', bullets: ['The details of this work are covered by a non-disclosure agreement.'] }],
+  },
+  // `side: 'right'` puts a shadow in the corner right of the cabins instead
+  {
+    org: 'Sealed',
+    nda: true,
+    side: 'right',
+    echo: ['Some doors stay shut. Some garages too.', 'Ask me again some other year.'],
     roles: [{ title: 'Under NDA', meta: 'Details under NDA', bullets: ['The details of this work are covered by a non-disclosure agreement.'] }],
   },
 ];

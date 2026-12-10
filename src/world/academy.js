@@ -305,7 +305,7 @@ export function buildAcademy(scene, { quality = 'high' } = {}) {
     arch.torso.scale.y = 1 + Math.sin(t * 1.6) * 0.01;
   });
   light(AX + 0.5, 2.2, AZ + 0.4, 0xffc070, 5, 6);
-  interactables.push({ id: 'archivist', x: AX + 0.6, z: AZ + 0.3, r: 1.8, y: 2.3, label: 'Speak to the Archivist' });
+  interactables.push({ id: 'archivist', x: AX + 0.6, z: AZ + 0.3, r: 1.8, y: 2.3, label: 'Speak to the Archivist', bust: arch.root });
 
   // ---------------- floating books and candles ----------------
   const flyers = [];

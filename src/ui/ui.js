@@ -1,5 +1,6 @@
 // DOM interface: HUD (PRD 6.1), panels (6.4), dialogue (5.4), map, journal,
 // inventory, pause menu, toasts and the Portfolio Overview.
+import { showBust, hideBust } from './bust.js';
 import { QUESTS, activeQuest, isDone, progress, questDone } from '../game/state.js';
 import * as H from './panels.js';
 import { icon } from './icons.js';
@@ -78,8 +79,12 @@ export const refreshPanel = () => stack.length && renderPanels();
 
 // ---------------- dialogue ----------------
 let dlg = null;
-export function openDialogue({ name, title = '', lines, options = [] }) {
+let speaker = null; // the model of whoever was just spoken to (set by main.js on interact)
+export const setSpeaker = (s) => (speaker = s || null);
+export function openDialogue({ name, title = '', lines, options = [], bust }) {
   dlg = { name, title, lines, options, i: 0, shown: 0, typing: true };
+  showBust(bust === undefined ? speaker : bust);
+  speaker = null;
   dialogueOpen = true;
   const el = $('#dialogue');
   el.hidden = false;
@@ -138,6 +143,7 @@ export function closeDialogue() {
   dlg = null;
   dialogueOpen = false;
   $('#dialogue').hidden = true;
+  hideBust();
   notify();
 }
 export const dialogueActive = () => dialogueOpen;

@@ -242,6 +242,7 @@ export function buildCamp(scene, { quality = 'high' } = {}) {
       r: 2.4,
       y: 2.0,
       label: 'Say hello to Anky',
+      bust: { obj: anky.obj, front: [1, 0, 0], on: anky.head, face: anky.head, size: 1.45, drop: -0.04, turn: -0.4 },
       talk: () => ({ name: 'Anky the ankylosaurus', title: 'Bonk Potato', lines: ankyLines() }),
     });
   }
@@ -839,5 +840,5 @@ function makeAnkylosaurus(getPlayer) {
     bang.material.opacity = Math.max(0, Math.min(1, bangT * 2)) * (bangT < 1.2 ? 1 : 0);
     bang.position.y = 1.55 + Math.max(0, bangT - 0.9) * 0.6;
   };
-  return { obj, update };
+  return { obj, head, update };
 }

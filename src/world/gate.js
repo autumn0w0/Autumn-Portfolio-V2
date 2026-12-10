@@ -215,7 +215,7 @@ export function buildGate(scene, { quality = 'high' } = {}) {
     guard.head.rotation.y = Math.sin(t * 0.35) * 0.25;
   });
   light(GX, 2.8, GZ2 + 1.2, 0x9fd4ff, 5, 6);
-  interactables.push({ id: 'guardian', x: GX - 0.4, z: GZ2 + 1.1, r: 1.9, y: 3.2, label: 'Speak to the Guardian' });
+  interactables.push({ id: 'guardian', x: GX - 0.4, z: GZ2 + 1.1, r: 1.9, y: 3.2, label: 'Speak to the Guardian', bust: { obj: guard.root, on: guard.head, size: 2.1, drop: 0.22 } });
   interactables.push({ id: 'gate', x: -0.6, z: GZ + 2.6, r: 1.6, y: 4.0, label: 'Push open the Eternal Gate' });
 
   // the road back to the camp, at the bottom

@@ -16,12 +16,12 @@ export const GEAR = {
     attack: { kind: 'melee', style: 'cleave', windup: 0.25, dmg: 4, range: 2.6, arc: 170, cd: 0.78, color: 0xe8c07a },
   },
   Catalyst: {
-    effect: 'Fires bolts of light at range.',
-    attack: { kind: 'bolt', style: 'cast', windup: 0.07, dmg: 2, speed: 15, range: 11, cd: 0.42, color: 0xb08cff },
+    effect: 'Fires bolts of light that burst on impact, hurting everything nearby.',
+    attack: { kind: 'bolt', style: 'cast', windup: 0.07, dmg: 2, speed: 15, range: 11, cd: 0.5, splash: { r: 1.9, dmg: 1.5 }, color: 0xb08cff },
   },
   Bow: {
-    effect: 'Long-range arrows that pierce one enemy.',
-    attack: { kind: 'bolt', style: 'shoot', windup: 0.18, dmg: 2.5, speed: 22, range: 16, cd: 0.55, pierce: 1, color: 0x8fe3b0 },
+    effect: 'Long-range arrows that pierce through every enemy in a line.',
+    attack: { kind: 'bolt', style: 'shoot', windup: 0.18, dmg: 2.5, speed: 22, range: 16, cd: 0.55, pierce: 99, shape: 'arrow', color: 0x8fe3b0 },
   },
   'Great Hammer': {
     effect: 'Slams the ground, hitting everything around you.',

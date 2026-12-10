@@ -15,6 +15,7 @@ import { Batch, flatMat, rng, PAL, glowTexture } from './geo.js';
 import { Fire, Ash, textSprite } from './effects.js';
 import { buildAdventurer } from './player.js';
 import { experience } from '../content.js';
+import { buildCar } from './car.js';
 
 // only jobs in the main room (cabins and cubicles) offer an accessory
 export const givesReward = (e) => !e.freelance && !e.lounge && !e.nda;
@@ -127,6 +128,10 @@ export function buildHall(scene, { quality = 'high' } = {}) {
   const LNG = [HW, ROW0, HW + LOUNGE_W, ROW0 + LOUNGE_D];
   const LNG_DOOR_Z = Math.floor(ROW0 + LOUNGE_D / 2) + 0.5;
   const LNG_DOOR = [HW - 1.4, LNG_DOOR_Z - DOOR_W, HW + 1.4, LNG_DOOR_Z + DOOR_W];
+  // the showroom: the whole width of the lounge, behind a glass wall with a doorway in it
+  const SHOW_D = 6.5;
+  const SHOW = [HW, ROW0 - SHOW_D, HW + LOUNGE_W, ROW0 - 0.3];
+  const SHOW_DOOR = [HW + 1.8, ROW0 - 0.9, HW + 3.8, ROW0 + 0.9];
   const END = Math.max(LOBBY + 4.5, HAS_CONF ? CONF[3] + 2 : 0, HAS_LOUNGE ? LNG[3] + 2 : 0);
   const DOOR = [-1.2, END - 1.0, 1.2, END + 2.6];
   // cabins share the back wall, but never grow wider than one and a half columns
@@ -448,9 +453,9 @@ export function buildHall(scene, { quality = 'high' } = {}) {
     for (const px of [x0 + 0.7, x1 - 0.7]) plant(px, CAB_D - 0.6);
     const s = cx <= 0 ? 1 : -1;
     const g = scenes[sceneFor(exp.org)](cx, 3.1, s);
-    makeGhost(g.gx, g.gz, g.face, g.pose);
+    const ghost = makeGhost(g.gx, g.gz, g.face, g.pose);
     nameplate(exp.org, cx, 4.1);
-    interactables.push({ id: `echo:${idx}`, x: cx + s * 0.5, z: 3.65, r: 2.4, y: 2.6, label: `Talk to the echo at ${exp.org}` });
+    interactables.push({ id: `echo:${idx}`, x: cx + s * 0.5, z: 3.65, r: 2.4, y: 2.6, label: `Talk to the echo at ${exp.org}`, bust: ghost.fig.root });
   });
 
   // beside the cabins: shelves of old records against the back wall, and a plant
@@ -472,21 +477,24 @@ export function buildHall(scene, { quality = 'high' } = {}) {
     }
   }
 
-  // ---------------- the shadowy corner: jobs under NDA ----------------
-  if (secret.length) {
-    // the corner left of the cabins, among the old record shelves
-    const left = bosses.length ? cabX(0) - cabW / 2 : 0;
-    const a0 = -HW;
-    const a1 = Math.max(a0 + 3, left);
-    secret.forEach((idx, k) => {
+  // ---------------- the shadowy corners: jobs under NDA ----------------
+  // left of the cabins by default; `side: 'right'` stands in the corner on the right
+  const cabLeft = bosses.length ? cabX(0) - cabW / 2 : 0;
+  const cabRight = bosses.length ? cabX(bosses.length - 1) + cabW / 2 : 0;
+  for (const [group, a0, a1] of [
+    [secret.filter((i) => experience[i].side !== 'right'), -HW, Math.max(-HW + 3, cabLeft)],
+    [secret.filter((i) => experience[i].side === 'right'), Math.min(HW - 3, cabRight), HW],
+  ]) {
+    if (!group.length) continue;
+    group.forEach((idx, k) => {
       const exp = experience[idx];
-      const x = a0 + ((a1 - a0) * (k + 1)) / (secret.length + 1) - 0.4;
+      const x = a0 + ((a1 - a0) * (k + 1)) / (group.length + 1) + (a0 < 0 ? -0.4 : 0.4);
       const z = 2.7 + (k % 2) * 0.5;
       const g = makeGhost(x, z, 0, 'still', { faint: true, dark: true });
       g.fig.root.scale.setScalar(1.05);
       const label = nameplate(exp.org, x, z + 0.9);
       label.material.color.setHex(0xb7a6c8);
-      interactables.push({ id: `echo:${idx}`, x, z: z + 0.8, r: 1.8, y: 2.6, label: `Approach the shadow: ${exp.org}` });
+      interactables.push({ id: `echo:${idx}`, x, z: z + 0.8, r: 1.8, y: 2.6, label: `Approach the shadow: ${exp.org}`, bust: g.fig.root });
       // wisps of shadow curling up off them
       const wisps = [];
       for (let w = 0; w < 5; w++) {
@@ -534,9 +542,9 @@ export function buildHall(scene, { quality = 'high' } = {}) {
     // notes pinned to the back partition
     for (let m = 0; m < 3; m++) box(0.24, 0.3, 0.02, PAL.parchment, [cx - s * (hw - 0.45 - m * 0.32), 0.75 + (m % 2) * 0.2, top + 0.12], { jitter: 0.03 });
     const g = scenes[sceneFor(exp.org)](cx, cz, s);
-    makeGhost(g.gx, g.gz, g.face, g.pose);
+    const ghost = makeGhost(g.gx, g.gz, g.face, g.pose);
     nameplate(exp.org, cx, cz + 1.05);
-    interactables.push({ id: `echo:${idx}`, x: cx + s * 0.5, z: cz + 0.6, r: 2.4, y: 2.6, label: `Talk to the echo at ${exp.org}` });
+    interactables.push({ id: `echo:${idx}`, x: cx + s * 0.5, z: cz + 0.6, r: 2.4, y: 2.6, label: `Talk to the echo at ${exp.org}`, bust: ghost.fig.root });
   });
 
   // ---------------- side rooms ----------------
@@ -646,21 +654,75 @@ export function buildHall(scene, { quality = 'high' } = {}) {
   if (HAS_LOUNGE) {
     const [x0, z0, x1, z1] = LNG;
     const mid = (x0 + x1) / 2;
-    wallRun('x', z0 - 0.3, x0 + 0.3, x1 + 0.6, TALL);
-    wallRun('z', x1 + 0.3, z0, z1 + 0.6, TALL);
+    // the back wall is all glass, onto the showroom, with a doorway on the left
+    const [g0, g1] = [SHOW_DOOR[0], SHOW_DOOR[2]];
+    wallRun('z', x1 + 0.3, SHOW[1], z1 + 0.6, TALL);
+    glazed('x', z0 - 0.3, x0 + 0.3, g0);
+    glazed('x', z0 - 0.3, g1, x1 + 0.3);
+    for (const gx of [g0, g1]) box(0.3, 2.3, 0.45, WOOD_D, [gx, 1.15, z0 - 0.3]);
+    box(g1 - g0 + 0.3, 0.2, 0.45, WOOD_D, [(g0 + g1) / 2, 2.35, z0 - 0.3]);
     glazed('x', z1 + 0.1, x0 + 0.3, x1);
     const dz = LNG_DOOR_Z;
     for (const s of [-1, 1]) {
       box(0.5, 2.8, 0.4, WOOD_D, [x0 + 0.3, 1.4, dz + s * (DOOR_W + 0.2)]);
       box(0.7, 0.2, 0.6, WALL[0], [x0 + 0.3, 2.9, dz + s * (DOOR_W + 0.2)]);
     }
-    // a fireplace in the back wall
-    box(2.6, 2.2, 0.7, WALL[2], [mid, 1.1, z0 + 0.3], { grad: 0.4 });
-    box(3.0, 0.2, 0.9, WALL[0], [mid, 2.25, z0 + 0.35]);
-    box(1.5, 1.0, 0.3, 0x141214, [mid, 0.55, z0 + 0.55], { jitter: 0 });
-    const fire = new Fire(root, mid, z0 + 0.6, { size: 0.38, light: 9, range: 10, embers: 10 });
+    // a fireplace in the left wall, between the back corner and the doorway
+    const FZ = z0 + 1.55;
+    box(0.7, 2.2, 2.6, WALL[2], [x0 + 0.6, 1.1, FZ], { grad: 0.4 });
+    box(0.9, 0.2, 3.0, WALL[0], [x0 + 0.65, 2.25, FZ]);
+    box(0.3, 1.0, 1.5, 0x141214, [x0 + 0.85, 0.55, FZ], { jitter: 0 });
+    const fire = new Fire(root, x0 + 0.9, FZ, { size: 0.38, light: 9, range: 10, embers: 10 });
     updaters.push((dt) => fire.update(dt));
-    colliders.push({ x: mid - 0.8, z: z0 + 0.4, r: 0.6 }, { x: mid + 0.8, z: z0 + 0.4, r: 0.6 });
+    colliders.push({ x: x0 + 0.7, z: FZ - 0.8, r: 0.6 }, { x: x0 + 0.7, z: FZ + 0.8, r: 0.6 });
+
+    // the showroom: a car turning slowly on a plinth, once a minute (for show only)
+    const G = SHOW;
+    for (let x = G[0] + 0.5; x < G[2]; x += 1)
+      for (let z = G[1] + 0.5; z < G[3]; z += 1) b.add(tile, [0x3c3e44, 0x37393f, 0x414349][Math.floor(rand() * 3)], { pos: [x, -0.1, z], jitter: 0.02 });
+    wallRun('x', G[1] - 0.3, G[0] + 0.3, G[2] + 0.6, TALL);
+    const gmid = (G[0] + G[2]) / 2 + 0.6;
+    const gz = G[1] + 2.9; // well back from the glass
+    const turntable = new THREE.Group();
+    turntable.position.set(gmid, 0, gz);
+    root.add(turntable);
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.5, 0.1, 40), new THREE.MeshStandardMaterial({ color: 0x1c1d22, roughness: 0.3, metalness: 0.5, flatShading: true }));
+    plinth.position.y = 0.05;
+    plinth.receiveShadow = true;
+    turntable.add(plinth);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(2.34, 2.46, 48), emissive(0xf0c018));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.11;
+    turntable.add(ring);
+    // marks on the plinth, so its turning shows even past the car
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2;
+      const tick = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, 0.22), emissive(0x8a7420));
+      tick.position.set(Math.sin(a) * 2.15, 0.11, Math.cos(a) * 2.15);
+      tick.rotation.y = a;
+      turntable.add(tick);
+    }
+    const car = buildCar();
+    car.position.y = 0.1;
+    car.scale.setScalar(0.95);
+    turntable.add(car);
+    turntable.rotation.y = -0.9;
+    updaters.push((dt) => (turntable.rotation.y += (dt * Math.PI * 2) / 60)); // one turn a minute
+    colliders.push({ x: gmid, z: gz, r: 2.5 });
+    // light bars along the back wall, a spotlight over the car, a cool fill
+    for (let dx = -4.4; dx <= 4.41; dx += 2.2) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.06, 0.06), emissive(0xeaf2ff));
+      bar.position.set((G[0] + G[2]) / 2 + dx, 2.9, G[1] + 0.05);
+      root.add(bar);
+      halo(bar, 0xdfe8ff, 1.6, 0.35);
+    }
+    const spot = new THREE.SpotLight(0xf4f0ff, 45, 13, 0.75, 0.5, 1.4);
+    spot.position.set(gmid + 0.8, 4.5, gz + 2.6);
+    spot.target = turntable;
+    root.add(spot);
+    light(gmid - 3, 2.6, gz - 1.5, 0xdfe6ff, 6, 9);
+    plant(G[0] + 0.9, G[1] + 0.9);
+    plant(G[2] - 0.9, G[1] + 0.9);
     // sofas long enough for everyone, 2.2 apart so names never crowd
     const n = lounge.length;
     const perSide = Math.ceil(n / 2);
@@ -686,8 +748,8 @@ export function buildHall(scene, { quality = 'high' } = {}) {
       for (let z = sz - SL / 2 + 0.3; z <= sz + SL / 2 - 0.3; z += 0.5) colliders.push({ x: x + side * 0.1, z, r: 0.5 });
     }
     // a dog bed by the fire, with a sleeping pup in it
-    const DX = mid + 2.0;
-    const DZ = z0 + 1.2;
+    const DX = x1 - 1.3;
+    const DZ = z0 + 1.1;
     b.add(new THREE.CylinderGeometry(0.55, 0.6, 0.18, 14), 0x6a4a3a, { pos: [DX, 0.09, DZ] });
     b.add(new THREE.CylinderGeometry(0.42, 0.42, 0.06, 14), 0xc8b8a0, { pos: [DX, 0.19, DZ] });
     const pup = new THREE.Group();
@@ -876,7 +938,7 @@ export function buildHall(scene, { quality = 'high' } = {}) {
   const PR = 0.32;
   function walkable(wx, wz) {
     const { x, z } = toLocal(wx, wz);
-    const inside = inRect(x, z, [-HW, 0, HW, END], PR) || inRect(x, z, DOOR, PR) || (HAS_CONF && (inRect(x, z, [CONF[0], CONF[1], CONF[2] - 0.6, CONF[3]], PR) || inRect(x, z, CONF_DOOR, PR))) || (HAS_LOUNGE && (inRect(x, z, [LNG[0] + 0.6, LNG[1], LNG[2], LNG[3]], PR) || inRect(x, z, LNG_DOOR, PR)));
+    const inside = inRect(x, z, [-HW, 0, HW, END], PR) || inRect(x, z, DOOR, PR) || (HAS_CONF && (inRect(x, z, [CONF[0], CONF[1], CONF[2] - 0.6, CONF[3]], PR) || inRect(x, z, CONF_DOOR, PR))) || (HAS_LOUNGE && (inRect(x, z, [LNG[0] + 0.6, LNG[1], LNG[2], LNG[3]], PR) || inRect(x, z, LNG_DOOR, PR) || inRect(x, z, [SHOW[0] + 0.6, SHOW[1], SHOW[2], SHOW[3]], PR) || inRect(x, z, SHOW_DOOR, PR)));
     // (each side room stops at its own face of the main wall: the doorway is the only way through)
     if (!inside) return false;
     for (const c of colliders) {
@@ -897,9 +959,10 @@ export function buildHall(scene, { quality = 'high' } = {}) {
     const { x, z } = toLocal(wx, wz);
     if (HAS_CONF && x < -HW - 0.4 && inRect(x, z, CONF)) return 'conference';
     if (HAS_LOUNGE && x > HW + 0.4 && inRect(x, z, LNG)) return 'lounge';
+    if (HAS_LOUNGE && x > HW + 0.4 && inRect(x, z, SHOW)) return 'showroom';
     return 'main';
   };
-  const roomBanner = { conference: ['The Conference Room', 'Freelance work'], lounge: ['The Lounge', 'Odd jobs and good causes'] };
+  const roomBanner = { conference: ['The Conference Room', 'Freelance work'], lounge: ['The Lounge', 'Odd jobs and good causes'], showroom: ['The Showroom', 'For display only'] };
 
   return {
     name: 'The Hall of Echoes',

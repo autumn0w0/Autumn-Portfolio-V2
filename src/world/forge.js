@@ -172,7 +172,7 @@ export function buildForge(scene, { quality = 'high' } = {}) {
     sparks.update(dt);
     glowBar.material.color.setRGB(1, 0.5 + Math.sin(t * 3) * 0.1, 0.2);
   });
-  interactables.push({ id: 'smith', x: AX + 1.25, z: AZ + 0.2, r: 2.2, y: 2.3, label: 'Speak to the smith' });
+  interactables.push({ id: 'smith', x: AX + 1.25, z: AZ + 0.2, r: 2.2, y: 2.3, label: 'Speak to the smith', bust: smith.root });
 
   // ---------------- pedestals with floating gear ----------------
   // One pedestal per skill, in two rows along the sides of the forge, raised on a stone dais.

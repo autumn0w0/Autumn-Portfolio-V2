@@ -296,8 +296,8 @@ function buildCourt({ scene, b, addCol, updaters, interactables }) {
     return c;
   });
   const its = [
-    { id: 'talk:knight', r: 2.3, y: 2.7, label: 'Talk to Sir Wade', talk: () => ({ name: 'Sir Wade', title: 'Knight of the fourth-Wall', lines: knightLines() }) },
-    { id: 'talk:wynn', r: 2.3, y: 2.6, label: 'Talk to Monsieur LeBeau', talk: () => ({ name: 'Monsieur LeBeau', title: 'The Cajun Cardmaster', lines: wynnLines() }) },
+    { id: 'talk:knight', r: 2.3, y: 2.7, label: 'Talk to Sir Wade', bust: knight.root, talk: () => ({ name: 'Sir Wade', title: 'Knight of the fourth-Wall', lines: knightLines() }) },
+    { id: 'talk:wynn', r: 2.3, y: 2.6, label: 'Talk to Monsieur LeBeau', bust: wynn.root, talk: () => ({ name: 'Monsieur LeBeau', title: 'The Cajun Cardmaster', lines: wynnLines() }) },
   ];
   its.forEach((it) => interactables.push(it));
   const rigs = [knight, wynn];
@@ -957,6 +957,7 @@ function buildShark({ scene, updaters, interactables, towel }) {
     r: 2.0,
     y: 1.3,
     label: 'Say hello to Nibbles',
+    bust: { obj: root, frame: 1, fit: true },
     talk: () =>
       inWater
         ? {
@@ -1326,6 +1327,7 @@ function buildTank({ scene, addCol, updaters, interactables, pos }) {
     r: 2.7,
     y: 2.4,
     label: 'Look at Tank',
+    bust: { obj: root, frame: 0.85 },
     talk: () => ({ name: 'Tank', title: 'Professionally asleep', lines: tankLines() }),
   });
 }
@@ -1705,6 +1707,7 @@ function buildGuardian({ scene, addCol, updaters, interactables }) {
     r: 2.4,
     y: 1.9,
     label: 'Face the old guardian',
+    bust: { obj: bot, frame: 1 },
     talk: () => ({ name: 'The Guardian', title: 'Mechanical arachnid', lines: guardianLines() }),
   };
   interactables.push(it);
@@ -1913,7 +1916,7 @@ function buildHearth({ scene, b, addCol, updaters, interactables }) {
   scene.add(org.g);
 
   const away = () => ['forge', 'academy', 'dungeons', 'hall'].every(trialCleared) && !trialCleared('gate');
-  const it = { id: 'npc', x: seat.x, z: seat.z, r: 2.2, y: 2.2, label: 'Talk to Akhilesh' };
+  const it = { id: 'npc', x: seat.x, z: seat.z, r: 2.2, y: 2.2, label: 'Talk to Akhilesh', bust: { obj: akh.root, face: akh.head } };
   const noteIt = {
     id: 'talk:akhnote',
     x: seat.x,
@@ -1937,6 +1940,7 @@ function buildHearth({ scene, b, addCol, updaters, interactables }) {
       r: 1.3,
       y: 1.0,
       label: 'Pet the tuxedo cat',
+      bust: { obj: tux.g, frame: 1, focus: [0, 0, 0.15] },
       talk: () => ({ name: 'The tuxedo cat', title: 'Dressed for a formal occasion, always', lines: tuxLines() }),
     },
     {
@@ -1946,6 +1950,7 @@ function buildHearth({ scene, b, addCol, updaters, interactables }) {
       r: 1.3,
       y: 1.1,
       label: 'Pet the orange cat',
+      bust: { obj: org.g, frame: 1.1, focus: [0, 0, 0.22] },
       talk: () => ({ name: 'The orange cat', title: 'Asleep, and planning to stay that way', lines: orangeLines() }),
     },
   );

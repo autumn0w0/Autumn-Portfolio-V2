@@ -8,13 +8,15 @@ import { stats, currentRelic, currentSpell } from './build.js';
 import { textSprite } from '../world/effects.js';
 
 const PR = 0.35; // player radius
+// every spawned enemy is tougher and a little quicker than its base stats
+const ENEMY_BUFF = { hp: 1.5, speed: 1.15 };
 const WHITE = new THREE.Color(0xe6f4ff);
 let _dot;
 const dot = () => (_dot ||= glowTexture('rgba(255,255,255,1)', 'rgba(255,255,255,0)', 32));
 
 export class Combat {
   constructor(area, player, { onDeath, onKill, onHurt, hard = false } = {}) {
-    this.hard = hard; // a retrial: enemies have 50% more health and move 20% faster
+    this.hard = hard; // a retrial: enemies have 50% more health and move 20% faster (on top of ENEMY_BUFF)
     this.area = area;
     this.scene = area.scene;
     this.player = player;
@@ -424,16 +426,46 @@ export class Combat {
         p.z = nz;
       } else if (w(nx, p.z)) p.x = nx;
       else if (w(p.x, nz)) p.z = nz;
+      else {
+        // wedged against something round: try stepping round it at an angle
+        const sx = dx / steps;
+        const sz = dz / steps;
+        for (const a of [0.8, -0.8, 1.57, -1.57]) {
+          const c = Math.cos(a);
+          const s = Math.sin(a);
+          const tx = p.x + sx * c - sz * s;
+          const tz = p.z + sx * s + sz * c;
+          if (w(tx, tz)) {
+            p.x = tx;
+            p.z = tz;
+            break;
+          }
+        }
+      }
     }
+  }
+
+  // the nearest walkable spot to (x, z), searching outward in rings
+  freeSpot(x, z) {
+    const w = this.area.walkable;
+    if (w(x, z)) return { x, z };
+    for (let r = 0.3; r <= 4; r += 0.3)
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * Math.PI * 2;
+        const tx = x + Math.cos(a) * r;
+        const tz = z + Math.sin(a) * r;
+        if (w(tx, tz)) return { x: tx, z: tz };
+      }
+    return { x, z };
   }
 
   // ---------------- enemies ----------------
   spawn(type, x, z) {
     const e = makeEnemy(type);
-    if (this.hard) {
-      e.hp = e.maxHp = Math.ceil(e.hp * 1.5);
-      e.speedMul = 1.2;
-    }
+    e.hp = e.maxHp = Math.ceil(e.hp * ENEMY_BUFF.hp * (this.hard ? 1.5 : 1));
+    e.speedMul = ENEMY_BUFF.speed * (this.hard ? 1.2 : 1);
+    // never start inside a prop or wall, or it could never move
+    ({ x, z } = this.freeSpot(x, z));
     e.x = x;
     e.z = z;
     e.obj.position.set(x, 0, z);
@@ -519,6 +551,8 @@ export class Combat {
         ? new THREE.IcosahedronGeometry(0.2, 0)
         : a.shape === 'star'
           ? starGeo()
+          : a.shape === 'arrow'
+            ? arrowGeo()
           : a.kind === 'chakram'
             ? new THREE.TorusGeometry(0.22, 0.05, 4, 14).rotateX(Math.PI / 2)
             : new THREE.SphereGeometry(a.kind === 'orbs' ? 0.14 : 0.11, 8, 6),
@@ -529,8 +563,12 @@ export class Combat {
     mesh.add(glow);
     const y = owner === 'player' ? 1.0 : 0.7;
     mesh.position.set(p.x + dir.x * 0.5, y, p.z + dir.z * 0.5);
+    if (a.shape === 'arrow') {
+      mesh.rotation.y = Math.atan2(dir.x, dir.z); // point along its flight
+      glow.scale.set(0.5, 0.5, 1);
+    }
     this.scene.add(mesh);
-    this.shots.push({ mesh, vx: dir.x * a.speed, vz: dir.z * a.speed, speed: a.speed, life: a.range / a.speed, dmg: a.dmg, owner, pierce: a.pierce || 0, homing: a.homing, hitSet: new Set(), boomerang: a.boomerang, out: a.range / a.speed, spin: a.shape === 'star' || a.kind === 'chakram' });
+    this.shots.push({ mesh, vx: dir.x * a.speed, vz: dir.z * a.speed, speed: a.speed, life: a.range / a.speed, dmg: a.dmg, owner, pierce: a.pierce || 0, homing: a.homing, hitSet: new Set(), boomerang: a.boomerang, out: a.range / a.speed, spin: a.shape === 'star' || a.kind === 'chakram', splash: a.splash, color: a.color });
     if (a.boomerang) this.shots.at(-1).life = 6;
   }
 
@@ -545,6 +583,21 @@ export class Combat {
     mesh.position.set(p.x, 0.45, p.z);
     this.scene.add(mesh);
     this.fx.push({ mesh, life: 0.16, max: 0.16 });
+  }
+
+  // an area burst around (x, z): hurts every enemy inside, pushing them outward
+  splash(x, z, s) {
+    const { r, dmg } = s.splash;
+    this.ringFx({ x, z }, r, s.color);
+    this.bursts.emit(x, 0.6, z, s.color, 22, 3.5);
+    this.shake = Math.max(this.shake, 0.1);
+    for (const e of this.enemies) {
+      if (e.dead || e.untouchable || e.spawnT > 0) continue;
+      const dx = e.x - x;
+      const dz = e.z - z;
+      const d = Math.hypot(dx, dz);
+      if (d < r + e.r) this.hit(e, dmg, dx / (d || 1), dz / (d || 1), 0.6);
+    }
   }
 
   ringFx(p, r, color) {
@@ -866,6 +919,8 @@ export class Combat {
       if (s.life <= 0) {
         this.scene.remove(s.mesh);
         this.bursts.emit(x, s.mesh.position.y, z, s.mesh.material.color.getHex(), 5, 1.5);
+        // the staff's bolt bursts where it lands: on an enemy, a wall, or at the end of its flight
+        if (s.splash && s.owner === 'player') this.splash(x, z, s);
       }
     }
     this.shots = this.shots.filter((s) => s.life > 0);
@@ -889,6 +944,21 @@ export class Combat {
     this.numbers = this.numbers.filter((n) => n.life > 0);
     this.bursts.update(dt);
   }
+}
+
+// A slim arrow pointing along +z: shaft, head and fletching.
+let _arrow;
+function arrowGeo() {
+  if (_arrow) return _arrow;
+  const shaft = new THREE.CylinderGeometry(0.025, 0.025, 0.7, 5).rotateX(Math.PI / 2);
+  const head = new THREE.ConeGeometry(0.07, 0.18, 5).rotateX(Math.PI / 2).translate(0, 0, 0.44);
+  const fin = new THREE.BoxGeometry(0.16, 0.02, 0.14).translate(0, 0, -0.3);
+  const merged = [shaft, head, fin].map((g) => g.toNonIndexed());
+  const pos = merged.flatMap((g) => Array.from(g.attributes.position.array));
+  _arrow = new THREE.BufferGeometry();
+  _arrow.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  _arrow.computeVertexNormals();
+  return _arrow;
 }
 
 // A flat four-pointed throwing star.

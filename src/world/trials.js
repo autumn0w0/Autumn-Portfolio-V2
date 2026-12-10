@@ -19,19 +19,23 @@ export function buildTrialForge(scene, { quality = 'high' } = {}) {
   const root = new THREE.Group();
   root.rotation.y = Math.PI / 4;
   scene.add(root);
-  const ARENA = [-8.5, -7, 8.5, 6];
+  // a bigger arena than the first cut: oval 12.8 × 9.0, centred at z = CZ
+  const ARENA = [-11, -10.9, 11, 6];
+  const CZ = -2.3;
+  const RX = 12.8;
+  const RZ = 9.0;
   const DOOR = [-1.3, ARENA[3] - 1.5, 1.3, ARENA[3] + 3];
   const box = (w, h, d, c, pos, opt = {}) => b.add(new THREE.BoxGeometry(w, h, d), c, { pos, grad: 0.35, ...opt });
 
   // light: a red, smoky glow from the lava below
   scene.add(new THREE.HemisphereLight(0x8a7080, 0x3a1a0e, 2.2));
-  const heat = new THREE.PointLight(0xff7a3a, 18, 22, 1.4);
-  heat.position.set(0, 3, -0.5);
+  const heat = new THREE.PointLight(0xff7a3a, 24, 30, 1.4);
+  heat.position.set(0, 3.5, CZ);
   root.add(heat);
   const sun = new THREE.DirectionalLight(0xffb080, 0.6);
   sun.castShadow = true;
   sun.shadow.mapSize.set(quality === 'high' ? 2048 : 1024, quality === 'high' ? 2048 : 1024);
-  Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 70 });
+  Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 70 });
   sun.shadow.bias = -0.0008;
   sun.shadow.normalBias = 0.03;
   scene.add(sun, sun.target);
@@ -43,8 +47,8 @@ export function buildTrialForge(scene, { quality = 'high' } = {}) {
   scene.add(base);
   // molten rock shows only through the cracks between the arena's flagstones
   const lava = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ color: 0xc8461a, toneMapped: false }));
-  lava.scale.set(10.6, 7.6, 1);
-  lava.position.z = -0.5;
+  lava.scale.set(RX + 0.4, RZ + 0.4, 1);
+  lava.position.z = CZ;
   lava.rotation.x = -Math.PI / 2;
   lava.position.y = -0.22;
   root.add(lava);
@@ -60,12 +64,12 @@ export function buildTrialForge(scene, { quality = 'high' } = {}) {
   updaters.push((dt, t) => lava.material.color.setRGB(0.8, 0.26 + Math.sin(t * 1.3) * 0.04, 0.08));
 
   // jagged rock spires around the edge
-  for (let i = 0; i < 34; i++) {
-    const a = (i / 34) * Math.PI * 2;
-    const x = Math.cos(a) * 11.2 * (0.95 + rand() * 0.1);
-    const z = -0.5 + Math.sin(a) * 8.2 * (0.95 + rand() * 0.1);
-    if (Math.abs(x) < 2.4 && (z > 5 || z < -6.5)) continue; // ways in and out
-    const h = 1.5 + rand() * (z < 0 ? 3.5 : 1.2);
+  for (let i = 0; i < 42; i++) {
+    const a = (i / 42) * Math.PI * 2;
+    const x = Math.cos(a) * (RX + 1.0) * (0.95 + rand() * 0.1);
+    const z = CZ + Math.sin(a) * (RZ + 1.0) * (0.95 + rand() * 0.1);
+    if (Math.abs(x) < 2.4 && (z > 5 || z < ARENA[1] + 0.6)) continue; // ways in and out
+    const h = 1.5 + rand() * (z < CZ ? 3.5 : 1.2);
     b.add(new THREE.ConeGeometry(0.7 + rand() * 0.5, h, 5), [0x2a2420, 0x332a24][i % 2], { pos: [x, h / 2 - 0.1, z], rot: [rand() * 0.2, rand() * 3, rand() * 0.2], grad: 0.5 });
   }
   // the way on to the Forge: a portcullis between two pillars, raised when the trial is won
@@ -76,27 +80,27 @@ export function buildTrialForge(scene, { quality = 'high' } = {}) {
   for (let k = 0; k < 3; k++) gate.add(new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.1, 0.1), new THREE.MeshLambertMaterial({ color: 0x2a2826 })).translateY(0.6 + k * 1.0));
   gate.position.set(0, 0, ARENA[1] - 0.4);
   root.add(gate);
-  // two braziers flanking the arena
+  // fires burning on top of rock spires beyond the edge (out of reach: the old floor
+  // braziers trapped enemies that spawned beside them)
   for (const s of [-1, 1]) {
-    b.add(new THREE.CylinderGeometry(0.3, 0.2, 0.9, 7), 0x2a2420, { pos: [s * 6.2, 0.45, -5.0] });
-    const f = new Fire(root, s * 6.2, -5.0, { size: 0.5, light: 12, range: 12, embers: 18 });
-    f.group.position.y = 1.0;
+    const fx = s * 10.4;
+    const fz = CZ - 6.6;
+    b.add(new THREE.CylinderGeometry(0.55, 0.8, 2.2, 6), 0x2a2420, { pos: [fx, 1.0, fz], grad: 0.5 });
+    const f = new Fire(root, fx, fz, { size: 0.55, light: 14, range: 16, embers: 18 });
+    f.group.position.y = 2.3;
     updaters.push((dt) => f.update(dt));
   }
   root.add(b.build(flatMat()));
-  const embers = new Ash(scene, quality === 'high' ? 220 : 110, 28);
+  const embers = new Ash(scene, quality === 'high' ? 260 : 130, 32);
   embers.points.material.color.set(0xff8a3d);
   embers.points.material.opacity = 0.7;
 
-  const colliders = [
-    { x: -6.2, z: -5.0, r: 0.45 },
-    { x: 6.2, z: -5.0, r: 0.45 },
-  ];
+  const colliders = [];
   // walkable: an oval arena plus the road back down to the camp
   const PR = 0.32;
   function walkable(wx, wz) {
     const { x, z } = toLocal(wx, wz);
-    const inOval = (x / 10.2) ** 2 + ((z + 0.5) / 7.2) ** 2 < 1;
+    const inOval = (x / RX) ** 2 + ((z - CZ) / RZ) ** 2 < 1;
     if (!inOval && !inRect(x, z, DOOR, PR)) return false;
     for (const c of colliders) if (Math.hypot(c.x - x, c.z - z) < c.r + PR) return false;
     return true;
@@ -104,13 +108,13 @@ export function buildTrialForge(scene, { quality = 'high' } = {}) {
 
   // waves of enemies, coming in from the rocks
   const spawnPts = [
-    [-7.5, -2],
-    [7.5, -2],
-    [-5.5, -5.2],
-    [5.5, -5.2],
-    [0, -5.8],
-    [-8, 2.5],
-    [8, 2.5],
+    [-9.6, -3.5],
+    [9.6, -3.5],
+    [-6.8, -8.0],
+    [6.8, -8.0],
+    [0, -9.0],
+    [-10.2, 1.8],
+    [10.2, 1.8],
   ].map(([x, z]) => toWorld(x, z));
   const NORMAL = [
     ['slime', 'slime', 'slime', 'imp'],
@@ -191,7 +195,7 @@ export function buildTrialForge(scene, { quality = 'high' } = {}) {
     ambient: embers,
     clamp: (t) => {
       const l = toLocal(t.x, t.z);
-      const w = toWorld(THREE.MathUtils.clamp(l.x, -3, 3), THREE.MathUtils.clamp(l.z, -2.5, 2));
+      const w = toWorld(THREE.MathUtils.clamp(l.x, -5, 5), THREE.MathUtils.clamp(l.z, -5, 2));
       t.x = w.x;
       t.z = w.z;
     },
