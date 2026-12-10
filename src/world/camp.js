@@ -6,8 +6,9 @@ import { Batch, flatMat, fbm, rng, S, faceScreen, PAL, glowTexture } from './geo
 import * as P from './props.js';
 import { Fire, Ash, Mist, veil } from './effects.js';
 import { makeDagger } from './player.js';
-import { makeAnkylosaurus, bustFor } from './characters.js';
+import { makeAnkylosaurus, makeGuardianKnight, bustFor } from './characters.js';
 import { locations } from '../content.js';
+import { ROUTE, roadOpen, trialPassed, fourRoadsDone } from '../game/build.js';
 import { state } from '../game/state.js';
 import { buildCampLife, life, zoneFlat, zoneHeight, zoneColor, inZone, waterDepth } from './campLife.js';
 
@@ -352,6 +353,160 @@ export function buildCamp(scene, { quality = 'high' } = {}) {
     }
   }
 
+  // ---------------- the route: barriers on the roads that aren't open yet ----------------
+  // The roads open one at a time, clockwise from the Forge (ROUTE in build.js). A sealed road has
+  // a lashed-timber barricade and a wall of pale runes across it; it lifts once the road opens.
+  const BAR_T = 13.9; // how far along the road the barricade stands
+  const locById = Object.fromEntries(locations.map((l) => [l.id, l]));
+  const the = (name) => name.replace(/^The /, 'the '); // mid-sentence
+  const sealed = [];
+  const wood = new THREE.MeshLambertMaterial({ color: 0x4a3626, flatShading: true });
+  const woodD = new THREE.MeshLambertMaterial({ color: 0x35271c, flatShading: true });
+  const rope = new THREE.MeshLambertMaterial({ color: 0x8a7650, flatShading: true });
+  for (const id of ROUTE) {
+    const l = locById[id];
+    if (!l?.road) continue;
+    const [ex, ey] = l.road;
+    const len = Math.hypot(ex, ey);
+    const ux = ex / len;
+    const uy = ey / len;
+    const q = at(ux * BAR_T, uy * BAR_T);
+    const g = new THREE.Group();
+    g.position.set(q.x, heightAt(q.x, q.z) - 0.05, q.z);
+    g.rotation.y = faceScreen(ux, uy); // local x runs across the road, local z along it
+    scene.add(g);
+    const part = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      m.rotation.set(rx, ry, rz);
+      m.castShadow = true;
+      g.add(m);
+      return m;
+    };
+    // two posts, two cross beams, and sharpened stakes leaning out towards the road beyond
+    for (const sx of [-1, 1]) {
+      part(new THREE.CylinderGeometry(0.11, 0.13, 1.7, 6), woodD, sx * 1.65, 0.85, 0);
+      part(new THREE.CylinderGeometry(0.13, 0.13, 0.12, 6), rope, sx * 1.65, 1.15, 0);
+    }
+    part(new THREE.BoxGeometry(3.6, 0.16, 0.14), wood, 0, 0.55, 0.02, 0, 0, 0.04);
+    part(new THREE.BoxGeometry(3.6, 0.16, 0.14), wood, 0, 1.05, -0.02, 0, 0, -0.05);
+    for (let k = 0; k < 5; k++) {
+      const x = -1.2 + k * 0.6;
+      part(new THREE.ConeGeometry(0.07, 1.5, 5), wood, x, 0.55, 0.35, 0.75, 0, (k % 2 ? 1 : -1) * 0.08);
+    }
+    // a wall of pale runes just behind it
+    const veilMat = new THREE.MeshBasicMaterial({ color: 0x8fb8ff, transparent: true, opacity: 0.2, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    const veil = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.6), veilMat);
+    veil.position.set(0, 1.3, -0.25);
+    g.add(veil);
+    for (let k = 0; k < 4; k++) {
+      const rune = new THREE.Mesh(new THREE.RingGeometry(0.13, 0.18, 6), new THREE.MeshBasicMaterial({ color: 0xcfe0ff, transparent: true, opacity: 0.7, side: THREE.DoubleSide, toneMapped: false }));
+      rune.position.set(-1.2 + k * 0.8, 1.55 + (k % 2) * 0.25, -0.24);
+      g.add(rune);
+    }
+    const road = { id, ux, uy, g, veilMat, closed: !roadOpen(id) };
+    sealed.push(road);
+    // read the barrier (the Gate road has the Guardian instead)
+    if (id !== 'gate') {
+      const ip = at(ux * (BAR_T - 1.1), uy * (BAR_T - 1.1));
+      road.it = {
+        id: `talk:seal-${id}`,
+        x: ip.x,
+        z: ip.z,
+        r: 1.7,
+        y: 1.9,
+        label: 'Examine the barrier',
+        talk: () => {
+          const prev = ROUTE.slice(0, ROUTE.indexOf(id)).filter((r) => !trialPassed(r));
+          const next = locById[prev[0]];
+          return {
+            name: 'A sealed road',
+            title: l.name,
+            lines: [
+              `Lashed timber, and behind it a wall of pale runes. The road to ${the(l.name)} is shut.`,
+              next ? `The runes will only fade once you have walked the road to ${the(next.name)}, to the ${next.dir}.` : 'The runes are already fading.',
+              'The roads of the kingdom open one at a time, starting at the Forge and going round like the hand of a clock.',
+            ],
+          };
+        },
+      };
+      interactables.push(road.it);
+    }
+  }
+  updaters.push((dt, t) => {
+    for (const r of sealed) {
+      r.closed = !roadOpen(r.id);
+      r.g.visible = r.closed;
+      if (r.it) r.it.r = r.closed ? 1.7 : 0;
+      if (r.closed) r.veilMat.opacity = 0.16 + Math.sin(t * 1.6 + r.ux * 3) * 0.06;
+    }
+  });
+
+  // ---------------- the Guardian on the Gate road ----------------
+  // He keeps the north road until the other four trials are behind you, then goes back to the
+  // Eternal Gate (the same knight stands there, gate.js).
+  {
+    const l = locById.gate;
+    const len = Math.hypot(l.road[0], l.road[1]);
+    const ux = l.road[0] / len;
+    const uy = l.road[1] / len;
+    const q = at(ux * 12.6, uy * 12.6);
+    const guard = makeGuardianKnight();
+    guard.root.position.set(q.x, heightAt(q.x, q.z) - 0.05, q.z);
+    guard.root.rotation.y = faceScreen(-ux, -uy); // facing the fire
+    guard.root.scale.setScalar(1.25);
+    scene.add(guard.root);
+    const gCol = { x: q.x, z: q.z, r: 0.7 };
+    addCol([gCol]);
+    const ROAD_NAMES = { forge: 'the Ember Pass', hall: 'the Restless Cloister', dungeons: 'the Trapped Descent', academy: 'the Rune Archive' };
+    const gIt = {
+      id: 'talk:gateguard',
+      x: q.x,
+      z: q.z,
+      r: 2.3,
+      y: 3.3,
+      label: 'Speak to the Guardian',
+      bust: bustFor('guardian', guard),
+      talk: () => {
+        const left = ROUTE.slice(0, 4).filter((id) => !trialPassed(id));
+        const next = locById[left[0]];
+        return {
+          name: 'The Guardian',
+          title: 'Keeper of the Eternal Gate',
+          lines:
+            left.length === 4
+              ? [
+                  'Halt, traveller. This road ends at the Eternal Gate, and I keep it.',
+                  'None pass until the four trials of the kingdom are behind them: Ember Pass, the Restless Cloister, the Trapped Descent and the Rune Archive.',
+                  'Begin at the Forge, to the east, and go round as the sun does: the Hall, the Dungeons, then the Academy.',
+                  'Come back when all four are done. I will be here.',
+                ]
+              : [
+                  `You have passed ${4 - left.length} of the four trials. ${left.length === 1 ? 'One remains' : `${left.length} remain`}.`,
+                  `Your next road is ${ROAD_NAMES[left[0]]}, on the way to ${the(next.name)}, to the ${next.dir}.`,
+                  'Until all four are behind you, this road stays shut.',
+                ],
+        };
+      },
+    };
+    interactables.push(gIt);
+    let shown = null;
+    updaters.push((dt, t) => {
+      const here = !fourRoadsDone();
+      if (here !== shown) {
+        shown = here;
+        guard.root.visible = here;
+        gCol.r = here ? 0.7 : 0;
+        gIt.r = here ? 2.3 : 0;
+      }
+      if (!here) return;
+      guard.arms[0].rotation.x = -0.25; // hammer hand
+      guard.arms[1].rotation.x = -0.5; // shield arm
+      guard.torso.scale.y = 1 + Math.sin(t * 1.5) * 0.01;
+      guard.head.rotation.y = Math.sin(t * 0.35) * 0.25;
+    });
+  }
+
   // ---------------- characters ----------------
   // Akhilesh and his cats at the fire, and life in the clearings between the roads
   buildCampLife({ scene, b, addCol, updaters, interactables, rand });
@@ -438,6 +593,15 @@ export function buildCamp(scene, { quality = 'high' } = {}) {
       if (!(roadDist(sx, sy) < PATH_W && r < ROAD_END)) return false;
     }
     if (waterDepth(x, z) > 0.18) return false; // no wading into the pool
+    // a sealed road: nothing past its barricade
+    if (r > 11) {
+      const { sx, sy } = toS(x, z);
+      for (const rd of sealed) {
+        if (!rd.closed) continue;
+        const along = sx * rd.ux + sy * rd.uy;
+        if (along > BAR_T - 0.6 && Math.abs(sx * rd.uy - sy * rd.ux) < 2.4) return false;
+      }
+    }
     for (const c of colliders) {
       const dx = c.x - x;
       const dz = c.z - z;

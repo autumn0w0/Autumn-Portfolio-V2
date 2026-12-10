@@ -86,7 +86,7 @@ export class Combat {
   attack() {
     if (this.dead || this.cd > 0 || this.dashing) return;
     const a = this.s.attack;
-    this.cd = a.cd;
+    this.cd = a.cd / (this.frenzyT > 0 ? 1.6 : 1); // Ember Spice: 60% faster
     this.player.strike(a.style);
     // heavy weapons land at the bottom of the swing; the rest hit at once
     if (a.windup) this.later.push({ t: a.windup, a, quiet: true });
@@ -154,6 +154,53 @@ export class Combat {
       this.heal(2);
       this.bursts.emit(p.x, 1.2, p.z, r.color, 30, 2.5);
       this.ringFx(p, 1.4, r.color);
+    } else if (r.key === 'botsmith') {
+      // a little stone golem: hovers by your shoulder and hurls rocks (the familiar's code)
+      if (this.familiar) this.scene.remove(this.familiar.obj);
+      const obj = new THREE.Group();
+      const rock = new THREE.MeshLambertMaterial({ color: 0x8a7a68, flatShading: true });
+      const body = new THREE.Mesh(new THREE.DodecahedronGeometry(0.24, 0), rock);
+      obj.add(body);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.16, 0.18), rock);
+      head.position.y = 0.26;
+      obj.add(head);
+      for (const sx of [-1, 1]) {
+        const eye = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.02), new THREE.MeshBasicMaterial({ color: r.color, toneMapped: false }));
+        eye.position.set(sx * 0.05, 0.28, 0.095);
+        obj.add(eye);
+        const fist = new THREE.Mesh(new THREE.DodecahedronGeometry(0.09, 0), rock);
+        fist.position.set(sx * 0.3, -0.05, 0.05);
+        obj.add(fist);
+      }
+      obj.position.set(p.x, 1.6, p.z);
+      this.scene.add(obj);
+      this.familiar = { obj, life: 8, shot: 0.25, color: r.color, dmg: 1.5 };
+      this.bursts.emit(p.x, 1.4, p.z, r.color, 22, 2);
+    } else if (r.key === 'warden') {
+      // sealed in gold: no harm gets through for a moment
+      this.invuln = Math.max(this.invuln, 2.5);
+      this.sealT = 2.5;
+      this.ringFx(p, 1.3, r.color);
+      this.bursts.emit(p.x, 1.1, p.z, r.color, 26, 2.2);
+    } else if (r.key === 'deepfake') {
+      // a true note: shatters every enemy shot nearby and stuns whoever is close, without hurting them
+      const R = 6;
+      this.ringFx(p, R, r.color);
+      this.shake = Math.max(this.shake, 0.15);
+      for (const s of this.shots) {
+        if (s.owner === 'player' || Math.hypot(s.mesh.position.x - p.x, s.mesh.position.z - p.z) > R) continue;
+        s.life = 0;
+        this.bursts.emit(s.mesh.position.x, s.mesh.position.y, s.mesh.position.z, r.color, 6, 1.5);
+      }
+      for (const e of this.enemies) {
+        if (e.dead || e.untouchable || e.dummy) continue;
+        if (Math.hypot(e.x - p.x, e.z - p.z) < 4 + e.r) e.stun = Math.max(e.stun || 0, 2);
+      }
+    } else if (r.key === 'kravings') {
+      // a craving: quicker hands for a while
+      this.frenzyT = 6;
+      this.bursts.emit(p.x, 1.0, p.z, r.color, 24, 2.4);
+      this.ringFx(p, 1.1, r.color);
     }
     return true;
   }
@@ -645,6 +692,11 @@ export class Combat {
     this.invuln = Math.max(0, this.invuln - dt);
     this.shake = Math.max(0, this.shake - dt);
     this.relicCd = Math.max(0, this.relicCd - dt);
+    this.frenzyT = Math.max(0, (this.frenzyT || 0) - dt);
+    if (this.frenzyT > 0 && Math.random() < dt * 14) this.bursts.emit(p.x, 0.9, p.z, 0xff8a4a, 1, 1.2);
+    // the Warden's Seal: a golden glow instead of the hurt blink
+    this.sealT = Math.max(0, (this.sealT || 0) - dt);
+    if (this.sealT > 0 && Math.random() < dt * 18) this.bursts.emit(p.x, 0.4 + Math.random() * 1.4, p.z, 0xffd46a, 1, 1);
     this.rootT = Math.max(0, (this.rootT || 0) - dt); // rooted by a snare: can't move
     this.spellCd = Math.max(0, this.spellCd - dt);
     if (this.ward) {
@@ -774,12 +826,12 @@ export class Combat {
         }
         if (best) {
           const dir = new THREE.Vector3(best.x - fm.obj.position.x, 0, best.z - fm.obj.position.z).normalize();
-          this.fire(fm.obj.position, dir, { kind: 'bolt', dmg: 1, speed: 12, range: 9, color: 0xc8b0ff, homing: true }, 'player');
+          this.fire(fm.obj.position, dir, { kind: 'bolt', dmg: fm.dmg || 1, speed: 12, range: 9, color: fm.color || 0xc8b0ff, homing: true }, 'player');
           fm.shot = 0.7;
         } else fm.shot = 0.2;
       }
       if (fm.life <= 0) {
-        this.bursts.emit(fm.obj.position.x, 1.8, fm.obj.position.z, 0xc8b0ff, 16, 2);
+        this.bursts.emit(fm.obj.position.x, 1.8, fm.obj.position.z, fm.color || 0xc8b0ff, 16, 2);
         this.scene.remove(fm.obj);
         this.familiar = null;
       }
@@ -805,7 +857,7 @@ export class Combat {
       if (Math.random() < 0.6) this.bursts.emit(p.x, 0.5, p.z, 0xc8d8ff, 2, 0.6);
     }
     // blink while invulnerable after a hit
-    this.player.obj.visible = this.dead || this.invuln <= 0 || this.dashT > 0 || Math.floor(t * 18) % 2 === 0;
+    this.player.obj.visible = this.dead || this.invuln <= 0 || this.dashT > 0 || this.sealT > 0 || Math.floor(t * 18) % 2 === 0;
 
     // enemies
     for (const e of this.enemies) {

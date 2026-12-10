@@ -8,6 +8,7 @@ import { Batch, flatMat, rng, PAL, glowTexture } from './geo.js';
 import * as P from './props.js';
 import { Fire, Ash, Mist } from './effects.js';
 import { makeGuardianKnight, bustFor } from './characters.js';
+import { state, save } from '../game/state.js';
 
 const PLAZA = [-8, -9, 8, 6];
 const ROAD = [-1.3, PLAZA[3] - 1.5, 1.3, PLAZA[3] + 3];
@@ -146,8 +147,9 @@ export function buildGate(scene, { quality = 'high' } = {}) {
   // steps up to the doors
   for (let k = 0; k < 3; k++) box(6 - k * 0.6, 0.12, 0.6, STONE[k], [0, 0.06 + k * 0.12, GZ + 1.6 - k * 0.5]);
 
-  let openT = 0; // 0 = shut, 1 = wide open
-  let opening = false;
+  // once pushed open, the gate stays open (even after a reload)
+  let opening = !!state.gateOpened;
+  let openT = opening ? 1 : 0; // 0 = shut, 1 = wide open
   updaters.push((dt, t) => {
     if (opening) openT = Math.min(1, openT + dt * 0.35);
     const e = openT * openT * (3 - 2 * openT);
@@ -187,7 +189,9 @@ export function buildGate(scene, { quality = 'high' } = {}) {
   });
   light(GX, 2.8, GZ2 + 1.2, 0x9fd4ff, 5, 6);
   interactables.push({ id: 'guardian', x: GX - 0.4, z: GZ2 + 1.1, r: 1.9, y: 3.2, label: 'Speak to the Guardian', bust: bustFor('guardian', guard) });
-  interactables.push({ id: 'gate', x: -0.6, z: GZ + 2.6, r: 1.6, y: 4.0, label: 'Push open the Eternal Gate' });
+  const gateIt = { id: 'gate', x: -0.6, z: GZ + 2.6, r: 1.6, y: 4.0, label: 'Push open the Eternal Gate' };
+  interactables.push(gateIt);
+  updaters.push(() => (gateIt.label = opening ? 'Look beyond the Eternal Gate' : 'Push open the Eternal Gate'));
 
   // the road back to the camp, at the bottom
   for (const s of [-1, 1]) box(0.3, 1.3, 0.3, 0x3a2e24, [s * 1.8, 0.65, PLAZA[3] - 0.2]);
@@ -229,6 +233,11 @@ export function buildGate(scene, { quality = 'high' } = {}) {
     ambient: ash,
     openGate() {
       opening = true;
+      state.gateOpened = true;
+      save();
+    },
+    get gateOpen() {
+      return opening;
     },
     clamp: (t) => {
       const l = toLocal(t.x, t.z);

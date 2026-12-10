@@ -4,7 +4,7 @@ import { profile, skills, experience, projects, allProjectsUrl, locations, resum
 import { state } from '../game/state.js';
 import { yearsOf } from '../world/hall.js';
 import { shortDegree } from '../world/academy.js';
-import { TRIALS, trialPassed, currentReward, hasClaim, getBuild, accessoryForJob, GEAR, RELICS, SPELLS, spellFrom } from '../game/build.js';
+import { TRIALS, trialPassed, currentReward, hasClaim, getBuild, accessoryForJob, GEAR, RELICS, SPELLS, spellFrom, roadOpen, nextRoad } from '../game/build.js';
 import { icon } from './icons.js';
 
 const ext = (href, label, cls = '') => `<a ${cls ? `class="${cls}" ` : ''}href="${href}" target="_blank" rel="noopener">${label}</a>`;
@@ -47,14 +47,15 @@ export function travelHTML(here_ = 'camp') {
     <ul class="travel">${locations
       .map((l) => {
         const here = l.id === here_;
-        const cls = here ? 'here' : l.open || l.id === 'camp' ? 'open' : 'sealed';
+        const open = l.id === 'camp' || (l.open && roadOpen(l.id));
+        const cls = here ? 'here' : open ? 'open' : 'sealed';
         const right = here
           ? '<em>You are here</em>'
-          : l.open || l.id === 'camp'
+          : open
             ? `<span class="travel-btns">${
                 TRIALS[l.id] && trialPassed(l.id) ? `<button class="btn" data-act="retrial:${l.id}" title="${retrialNote(l.id)}">Retry trial</button>` : ''
               }<button class="btn" data-act="travel:${l.id}">Travel</button></span>`
-            : '<em>Road not yet open</em>';
+            : `<em>${l.open ? (l.id === 'gate' ? 'The Guardian bars the way' : `Sealed · walk the road to ${L[nextRoad()]?.name.replace(/^The /, 'the ') || 'the next place'} first`) : 'Road not yet open'}</em>`;
         return `<li class="${cls}">
           <div><b>${l.name}</b><span>${l.section}${l.dir ? ` · ${l.dir}` : ''}</span></div>
           ${right}
@@ -138,7 +139,10 @@ export function signHTML(id) {
       <p class="muted">Holds: <b>${l.section}</b></p>
     </div>
     ${
-      l.open && !trialPassed(l.id)
+      l.open && !roadOpen(l.id)
+        ? `<p>${l.id === 'gate' ? 'The Guardian of the Eternal Gate stands on this road. He lets no one pass until the other four trials are done.' : 'A barricade and a wall of pale runes close this road.'} The roads open one at a time, clockwise from the Forge. Next: <b>${L[nextRoad()]?.name}</b>, to the ${L[nextRoad()]?.dir}.</p>
+    <div class="btn-row"><button class="btn" data-act="archive:${l.id}">Read ${l.section} now</button></div>`
+        : l.open && !trialPassed(l.id)
         ? `<p>The road is guarded: <b>${TRIALS[l.id].title}</b>. ${TRIALS[l.id].goal} to pass, and choose a reward from what lies beyond.</p>
     <div class="btn-row"><button class="btn primary" data-act="travel:${l.id}">Face the trial</button></div>`
         : l.open

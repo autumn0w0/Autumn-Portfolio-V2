@@ -11,7 +11,7 @@ import { S, faceScreen, glowTexture } from './geo.js';
 import { buildAdventurer, buildAutumn, makeKnight, makeWynn, makeShark, makeTank, makeSpiderBot, makeCat, LOOKS, bustFor } from './characters.js';
 import { Fire, textSprite } from './effects.js';
 import * as P from './props.js';
-import { trialCleared } from '../game/build.js';
+import { trialCleared, fourRoadsDone } from '../game/build.js';
 
 const TAU = Math.PI * 2;
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -1221,7 +1221,7 @@ function buildShop({ scene, b, addCol, updaters, interactables }) {
 }
 
 // ---------------- the old guardian (by the Résumé Works) ----------------
-// The Guardian: an angular red-and-blue mechanical spider with a segmented abdomen,
+// Rivet: an angular red-and-blue mechanical spider with a segmented abdomen,
 // glowing red optics, and eight articulated legs, patrolling its old beat beside the shop.
 function buildGuardian({ scene, addCol, updaters, interactables }) {
   const P0 = shopW(-2.5, 2.45);
@@ -1238,9 +1238,9 @@ function buildGuardian({ scene, addCol, updaters, interactables }) {
     z: P0.z,
     r: 2.4,
     y: 1.9,
-    label: 'Face the old guardian',
+    label: 'Face Rivet',
     bust: bustFor('spiderBot', bot),
-    talk: () => ({ name: 'The Guardian', title: 'Mechanical arachnid', lines: guardianLines() }),
+    talk: () => ({ name: 'Rivet', title: 'Mechanical arachnid · last sentinel of the Spider Order', lines: guardianLines() }),
   };
   interactables.push(it);
 
@@ -1380,9 +1380,9 @@ function buildHearth({ scene, b, addCol, updaters, interactables }) {
   org.g.rotation.y = faceScreen(-1, -0.6);
   scene.add(org.g);
 
-  // the four roads cleared: he has gone ahead to the Gate and left a note. The Gate won: he was
-  // Akhilesh all along, and he and his cats are gone from the fire for good.
-  const away = () => ['forge', 'academy', 'dungeons', 'hall'].every(trialCleared) && !trialCleared('gate');
+  // the four roads passed: he has gone ahead to the Gate (he is the boss there) and taken his cats,
+  // leaving a note. The Gate won: he was Akhilesh all along, and the note is gone too.
+  const away = () => fourRoadsDone() && !trialCleared('gate');
   const gone4good = () => trialCleared('gate');
   const it = { id: 'npc', x: seat.x, z: seat.z, r: 2.2, y: 2.2, label: 'Talk to Autumn', bust: bustFor('autumn', akh) };
   const noteIt = {
@@ -1395,7 +1395,7 @@ function buildHearth({ scene, b, addCol, updaters, interactables }) {
     talk: () => ({
       name: 'A note on the log',
       title: 'In a hurried hand',
-      lines: ['“Gone to the Eternal Gate. Someone has to guard the last road, and it may as well be me.”', '“Feed the cats if I’m late. Don’t let Snowbell near the fire. — A.”'],
+      lines: ['“Gone to the Eternal Gate. Someone has to guard the last road, and it may as well be me.”', '“Took the cats with me. Snowbell would only have sat in the fire. — A.”'],
     }),
   };
   interactables.push(
@@ -1435,10 +1435,10 @@ function buildHearth({ scene, b, addCol, updaters, interactables }) {
       col.r = gone ? 0 : 0.55;
       it.r = gone ? 0 : 2.2;
       noteIt.r = gone && !final ? 1.6 : 0;
-      // the cats go with him at the end
-      tux.g.visible = org.g.visible = !final;
-      tuxCol.r = final ? 0 : 0.3;
-      for (const ci of interactables) if (ci.id === 'talk:tux' || ci.id === 'talk:orange') ci.r = final ? 0 : 1.3;
+      // the cats go with him
+      tux.g.visible = org.g.visible = !gone;
+      tuxCol.r = gone ? 0 : 0.3;
+      for (const ci of interactables) if (ci.id === 'talk:tux' || ci.id === 'talk:orange') ci.r = gone ? 0 : 1.3;
     }
     // Akhilesh breathes, watches the fire, and looks up at whoever comes close
     const pl = life.player;

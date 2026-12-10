@@ -54,6 +54,11 @@ export const RELICS = {
   rala: { name: "Duelist's Mirror", type: 'Mirror', color: 0x9fd4ff, cd: 6, effect: 'Q raises a parry for a moment: the next hit is blocked, and a shockwave stuns everything near you.' },
   pulseboard: { name: 'Pulse Lantern', type: 'Lantern', color: 0xffc070, cd: 8, effect: 'Q sends out a pulse that knocks enemies back, hurts them and stuns them for a moment.' },
   pneumonia: { name: "Healer's Vial", type: 'Vial', color: 0x8fe3b0, cd: 20, effect: 'Q heals two hearts. It takes a while to refill.' },
+  botsmith: { name: 'Golem Seed', type: 'Golem', color: 0xd8a060, cd: 16, effect: 'Q builds a little stone golem that hovers beside you and hurls rocks at the nearest enemy for eight seconds.' },
+  warden: { name: "Warden's Seal", type: 'Seal', color: 0xffd46a, cd: 14, effect: 'Q seals you in golden light: nothing can hurt you for two and a half seconds.' },
+  deepfake: { name: 'Tuning Fork of Truth', type: 'Fork', color: 0x7fe8e0, cd: 10, effect: 'Q rings a true note: every enemy shot nearby shatters, and every enemy close by is stunned for two seconds.' },
+  kravings: { name: 'Ember Spice', type: 'Spice', color: 0xff8a4a, cd: 15, effect: 'Q stirs up a craving: for six seconds you attack 60% faster.' },
+  // Threadline holds no relic on purpose: it is still being built.
 };
 // Spells from the Academy: one per degree, certification or paper, a second attack on F.
 // `from` says where in the Academy it rests: tome:<i>, cert:<i> or research.
@@ -212,7 +217,7 @@ export const TRIALS = {
     goal: 'Reach the door at the bottom of the stair',
     slot: 'relic',
     claimHint: 'Claim a relic in the Dungeons',
-    claimToast: 'Your reward waits: three chambers hold a relic. Read their projects and take one.',
+    claimToast: 'Your reward waits: every finished chamber holds a relic. Read their projects and take one.',
     deathLore: 'The traps hold you fast. The stair is silent again. The fire at the camp still burns.',
   },
   hall: {
@@ -264,7 +269,23 @@ export function accessoryForJob(i) {
   return { ...a, worn: getBuild().accessory === a.key };
 }
 export const trialCleared = (id) => trialState(id).status === 'cleared';
-export const trialPassed = (id) => !TRIALS[id] || ['cleared', 'skipped'].includes(trialState(id).status);
+// The Last Watch can't be skipped: only beating it opens the Gate.
+export const trialPassed = (id) => !TRIALS[id] || trialCleared(id) || (id !== 'gate' && trialState(id).status === 'skipped');
+
+// ---- the route ----
+// The roads open one at a time, clockwise from the Forge: Forge, Hall, Dungeons, Academy, then
+// the Gate. A road is open once every road before it is passed (a skipped trial counts), or if
+// you have already passed it.
+export const ROUTE = ['forge', 'hall', 'dungeons', 'academy', 'gate'];
+export function roadOpen(id) {
+  const i = ROUTE.indexOf(id);
+  if (i < 0 || trialPassed(id)) return true;
+  return ROUTE.slice(0, i).every(trialPassed);
+}
+// the road you have to walk next (null once the Gate is won)
+export const nextRoad = () => ROUTE.find((id) => !trialPassed(id)) || null;
+// the four roads before the Gate are behind you: Autumn and the Guardian leave the camp
+export const fourRoadsDone = () => ROUTE.slice(0, 4).every(trialPassed);
 
 // ---- the final battle ----
 // Akhilesh (the last stage at the Gate) fights with everything you did NOT choose: every other weapon,

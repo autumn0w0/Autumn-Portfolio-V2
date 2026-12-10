@@ -1685,7 +1685,7 @@ export function buildTrialGate(scene, { quality = 'high' } = {}) {
         acc,
         weapons: ar.weapons.length ? ar.weapons : ['Longsword'],
         spells: ar.spells,
-        relics: ar.relics,
+        relics: ar.relics.filter((r) => ['rala', 'pulseboard', 'pneumonia'].includes(r)), // the ones he knows how to use
         wIdx: -1,
         swapT: 0,
         atkT: 1.5,

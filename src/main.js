@@ -9,12 +9,12 @@ import { buildAcademy, shortDegree } from './world/academy.js';
 import { buildGate } from './world/gate.js';
 import { buildTrialForge, buildTrialHall, buildTrialDungeons, buildTrialAcademy, buildTrialGate } from './world/trials.js';
 import { Combat } from './game/combat.js';
-import { RELICS, TRIALS, trialState, setTrial, trialPassed, stats, hasDagger, loadout, currentAccessory, currentReward, trialCleared, hasClaim, claimReward, accessoryForJob, currentRelic, currentSpell, spellFrom } from './game/build.js';
+import { RELICS, TRIALS, trialState, setTrial, trialPassed, stats, hasDagger, loadout, currentAccessory, currentReward, trialCleared, hasClaim, claimReward, accessoryForJob, currentRelic, currentSpell, spellFrom, roadOpen, nextRoad, fourRoadsDone } from './game/build.js';
 import { Player } from './world/player.js';
 import { marker } from './world/effects.js';
 import { initInput, moveVector, take, push, setEnabled } from './game/input.js';
 import { state, onChange, complete, unlock, giveItem, save, reset, progress } from './game/state.js';
-import { projects, skills, forgeStations, experience, profile } from './content.js';
+import { projects, skills, forgeStations, experience, profile, locations } from './content.js';
 import * as ui from './ui/ui.js';
 import * as H from './ui/panels.js';
 import { drawPortrait } from './ui/portrait.js';
@@ -185,8 +185,6 @@ function finalWon() {
     goTo('gate', { force: true });
     setTimeout(() => {
       area.openGate?.();
-      const gi = area.interactables.find((i) => i.id === 'gate');
-      if (gi) area.interactables.splice(area.interactables.indexOf(gi), 1);
       setTimeout(() => openFinale(ending), 2600);
     }, 1200);
   }, 4200);
@@ -234,7 +232,7 @@ function trialFailed() {
       kicker: TRIALS[id].title,
       title: 'Fallen',
       cls: 'narrow',
-      html: H.deathHTML(id, tries >= 1),
+      html: H.deathHTML(id, tries >= 1 && id !== 'gate'), // the Last Watch can't be skipped
       // a choice must be made; closing the panel brings it back
       onClose: () => deathOpen && setTimeout(() => deathOpen && show(), 50),
     });
@@ -245,6 +243,8 @@ function trialFailed() {
 let busy = false;
 let exitCooldown = 0;
 function goTo(id, { force = false } = {}) {
+  // the roads open in order, clockwise from the Forge: a sealed one turns you back
+  if (!force && !roadOpen(id)) return barred(id);
   // a location whose road trial isn't passed yet sends you into the trial first
   if (!force && TRIALS[id] && !trialPassed(id) && !String(area?.id).startsWith('trial-')) {
     // ...but not empty-handed: the dagger by the bonfire comes first
@@ -268,6 +268,19 @@ function goTo(id, { force = false } = {}) {
     exitCooldown = 1;
     arrived(id);
   }, 650);
+}
+
+// turned back at a road that isn't open yet
+let barredT = 0;
+function barred(id) {
+  if (busy) return;
+  ui.closeAll();
+  if (performance.now() - barredT > 2500) {
+    const next = locations.find((l) => l.id === nextRoad());
+    ui.banner(id === 'gate' ? 'The Guardian bars the way' : 'This road is sealed', next ? `Walk the road to ${next.name.replace(/^The /, 'the ')} (${next.dir}) first.` : '');
+    barredT = performance.now();
+  }
+  exitCooldown = 1;
 }
 
 // turned back at a trial road without a weapon
@@ -295,6 +308,24 @@ function arrived(id) {
   if (id.startsWith('trial-')) return;
   // a won trial's reward is waiting here
   if (hasClaim(id)) setTimeout(() => ui.toast(TRIALS[id].claimToast, 6000), 1800);
+  if (fourRoadsDone() && !state.campMissingSeen) {
+    state.campMissingSeen = true;
+    save();
+    setTimeout(
+      () =>
+        ui.openPanel({
+          id: 'missing',
+          kicker: 'The Ashen Camp',
+          title: 'Some people are missing',
+          cls: 'narrow',
+          html: `<p class="lore">Some people are missing from the camp.</p>
+            <p>The log by the bonfire is empty. The masked one is gone, and his two cats went with him. The Guardian has left the north road, too.</p>
+            <p class="muted">The way to the Eternal Gate is open.</p>
+            <div class="btn-row"><button class="btn primary" data-act="close">Close</button></div>`,
+        }),
+      hasClaim(id) ? 3400 : 1600,
+    );
+  }
   if (id === 'dungeons') lastRoom = 'hall';
   if (id === 'hall') lastRoom = 'main';
   if (complete(`discover:${id}`)) {
@@ -484,7 +515,7 @@ const handlers = {
     player.setLoadout(loadout());
     if (practice) practice.s = stats();
     ui.banner('The Ashen Dagger', 'Press Space or J to strike. Try it now.');
-    setTimeout(() => ui.toast('The roads are open to you now. Slimes take two stabs.', 3600), 1600);
+    setTimeout(() => ui.toast('The road to the Forge, to the east, is open to you now. Slimes take two stabs.', 4200), 1600);
   },
   sign: (it) => ui.openPanel({ id: 'sign', kicker: 'Signpost', title: 'The road ahead', html: H.signHTML(it.loc) }),
   index: () => ui.openPanel({ id: 'index', kicker: 'The Forgotten Dungeons', title: 'Chamber index', html: H.indexHTML() }),
@@ -506,9 +537,10 @@ const handlers = {
       options: [{ label: 'Show me how to reach him', act: 'contact' }],
     });
   },
-  gate(it) {
+  // the first push opens it (and it stays open); after that it shows the ending again
+  gate() {
+    if (area.gateOpen) return openFinale();
     area.openGate?.();
-    area.interactables.splice(area.interactables.indexOf(it), 1);
     setTimeout(() => openFinale(), 2600);
   },
   archivist() {
@@ -648,6 +680,7 @@ ui.onAction((act) => {
   }
   if (act.startsWith('trial-skip:')) {
     const id = act.split(':')[1];
+    if (id === 'gate') return; // only beating Akhilesh opens the Gate
     if (!trialCleared(id)) setTrial(id, { status: 'skipped' });
     deathOpen = false;
     ui.closeAll();
@@ -882,9 +915,10 @@ function wadeIntro(done) {
           'Straight north is the Eternal Gate. Its guardian carries Akhilesh’s contact details. Go there when you want to talk business.',
           'Up the road to the west, the Academy of Knowledge: floating books, and the Archivist who keeps them. To the east, the Forge of Creation, where every skill is a piece of gear.',
           'Down to the south-west, the Forgotten Dungeons. Each chamber holds one of his projects. South-east, the Hall of Echoes: a statue for every place he has worked.',
+          'The roads open one at a time, cher. First the Forge, then round like the hand of a clock: the Hall, the Dungeons, the Academy. The Gate is last, and its Guardian will not move until the other four are done.',
           'Before you go anywhere, take the dagger stuck in the stump by the fire. The trials are not kind to empty hands.',
           'Around camp: the training yard is lower left, if you want to practise on the dummy. Anky the ankylosaurus grazes to the west. Friendly, but he hits like a falling tree.',
-          'Upper left, the Résumé Works, résumés in every flavour. The old mechanical spider out front is the Guardian. He looks scary. He is scary. Be polite.',
+          'Upper left, the Résumé Works, résumés in every flavour. The old mechanical spider out front is Rivet. He looks scary. He is scary. Be polite.',
           'Upper right, the beach, and Nibbles the shark. Plays volleyball better than both of us. Do not tell Wade.',
           'Lower right, the camp kitchen: the tent, the cookpot, and Tank the tortoise, still on his way somewhere.',
           'And by the fire, Autumn and his two cats, Bober Kulba and Snowbell. Wade says final boss. Me, I say he is the one worth talking to first.',
