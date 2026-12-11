@@ -18,6 +18,7 @@ import { projects, skills, forgeStations, experience, profile, locations } from 
 import * as ui from './ui/ui.js';
 import * as H from './ui/panels.js';
 import { drawPortrait } from './ui/portrait.js';
+import { musicForArea, playTrack, setMusicVolume } from './game/music.js';
 
 // ---------------- renderer ----------------
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -121,6 +122,7 @@ function enter(id, at) {
   camera.zoom = area.camZoom || 1;
   camera.updateProjectionMatrix();
   ui.setLocation(area.name);
+  musicForArea(id);
   applyMotion();
   player.setLoadout(loadout());
   player.setAccessory(currentAccessory());
@@ -152,7 +154,12 @@ function startTrial() {
     if (type === 'progress') ui.setProgress(data);
     if (type === 'boss') ui.setBoss(data);
     if (type === 'say') ui.toast(data, 2600);
-    if (type === 'banner') ui.banner(data.text, data.sub);
+    if (type === 'banner') {
+      ui.banner(data.text, data.sub);
+      // the Last Watch changes music with each stage
+      if (data.text === 'Autumn') playTrack('boss-autumn');
+      if (data.text === 'Akhilesh') playTrack('boss-akhilesh');
+    }
     if (type === 'won') trialWon();
     // a conversation in the middle of a fight (Autumn, between the second and third stages):
     // the fight waits while it is open, and goes on when it closes
@@ -185,7 +192,7 @@ function finalWon() {
     goTo('gate', { force: true });
     setTimeout(() => {
       area.openGate?.();
-      setTimeout(() => openFinale(ending), 2600);
+      setTimeout(() => ui.rollCredits(() => openFinale(ending)), 2600);
     }, 1200);
   }, 4200);
 }
@@ -308,7 +315,8 @@ function arrived(id) {
   if (id.startsWith('trial-')) return;
   // a won trial's reward is waiting here
   if (hasClaim(id)) setTimeout(() => ui.toast(TRIALS[id].claimToast, 6000), 1800);
-  if (fourRoadsDone() && !state.campMissingSeen) {
+  // only once you walk back into the camp and see the empty log for yourself
+  if (id === 'camp' && fourRoadsDone() && !state.campMissingSeen) {
     state.campMissingSeen = true;
     save();
     setTimeout(
@@ -541,7 +549,8 @@ const handlers = {
   gate() {
     if (area.gateOpen) return openFinale();
     area.openGate?.();
-    setTimeout(() => openFinale(), 2600);
+    // the doors swing open, then the credits roll, then the farewell
+    setTimeout(() => ui.rollCredits(() => openFinale()), 2600);
   },
   archivist() {
     ui.openDialogue({
@@ -561,6 +570,7 @@ const handlers = {
       options: [{ label: 'Show me the archive', act: 'records' }],
     });
   },
+  tablet: () => ui.openPanel({ id: 'secrets', kicker: 'The Eternal Gate', title: 'The Tablet of Small Secrets', cls: 'wide', html: H.secretsHTML() }),
   book: () => ui.openPanel({ id: 'book', kicker: 'The Hall of Echoes', title: 'The Book of Echoes', cls: 'wide', html: H.bookHTML() }),
   smith() {
     ui.openDialogue({
@@ -612,11 +622,12 @@ const panels = {
       html: H.settingsHTML(),
       onRender: (el) =>
         el.querySelectorAll('[data-set]').forEach((inp) =>
-          inp.addEventListener('change', () => {
+          inp.addEventListener(inp.type === 'range' ? 'input' : 'change', () => {
             const k = inp.dataset.set;
-            state.settings[k] = inp.type === 'checkbox' ? inp.checked : inp.value;
+            state.settings[k] = inp.type === 'checkbox' ? inp.checked : inp.type === 'range' ? Number(inp.value) : inp.value;
             save();
             applyMotion();
+            if (k === 'music') setMusicVolume();
           }),
         ),
     }),
@@ -920,7 +931,7 @@ function wadeIntro(done) {
           'Around camp: the training yard is lower left, if you want to practise on the dummy. Anky the ankylosaurus grazes to the west. Friendly, but he hits like a falling tree.',
           'Upper left, the Résumé Works, résumés in every flavour. The old mechanical spider out front is Rivet. He looks scary. He is scary. Be polite.',
           'Upper right, the beach, and Nibbles the shark. Plays volleyball better than both of us. Do not tell Wade.',
-          'Lower right, the camp kitchen: the tent, the cookpot, and Tank the tortoise, still on his way somewhere.',
+          'Lower right, the camp kitchen: the tent, the cookpot, and Tank, who was asleep before any of us got here and has no plans to stop.',
           'And by the fire, Autumn and his two cats, Bober Kulba and Snowbell. Wade says final boss. Me, I say he is the one worth talking to first.',
           'Rest at the bonfire whenever you need to. Now, the ball is waiting, and so is my rematch. À bientôt, cher.',
         ],

@@ -1,7 +1,7 @@
 // Life around the Ashen Camp: the clearings between the five roads, and who lives in them.
 //   upper left  - the Résumé Works, a steampunk shop of résumés, with the old robot spider walking its beat outside
 //   upper right - a little beach, half sand and half water, with Nibbles the shark
-//   lower right - the camp kitchen: tent, cookfire and Tank the tortoise
+//   lower right - the camp kitchen: tent, cookfire and Tank (a Snorlax), fast asleep
 //   bottom      - a sand volleyball court (Sir Wade and Monsieur LeBeau, mid-rally)
 //   lower left  - the training yard (built in camp.js)
 //   centre      - Autumn by the fire, with his two cats

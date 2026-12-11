@@ -83,7 +83,7 @@ function load() {
   return null;
 }
 
-const blank = () => ({ done: {}, ach: {}, items: {}, seenSkills: {}, seenProjects: {}, build: {}, trials: {}, settings: { quality: 'auto', motion: true } });
+const blank = () => ({ done: {}, ach: {}, items: {}, seenSkills: {}, seenProjects: {}, build: {}, trials: {}, settings: { quality: 'auto', motion: true, music: 0.5 } });
 
 export const state = { ...blank(), ...(load() || {}) };
 state.settings = { ...blank().settings, ...(state.settings || {}) };

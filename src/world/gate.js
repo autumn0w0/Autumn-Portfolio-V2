@@ -9,6 +9,7 @@ import * as P from './props.js';
 import { Fire, Ash, Mist } from './effects.js';
 import { makeGuardianKnight, bustFor } from './characters.js';
 import { state, save } from '../game/state.js';
+import { trialCleared } from '../game/build.js';
 
 const PLAZA = [-8, -9, 8, 6];
 const ROAD = [-1.3, PLAZA[3] - 1.5, 1.3, PLAZA[3] + 3];
@@ -189,6 +190,52 @@ export function buildGate(scene, { quality = 'high' } = {}) {
   });
   light(GX, 2.8, GZ2 + 1.2, 0x9fd4ff, 5, 6);
   interactables.push({ id: 'guardian', x: GX - 0.4, z: GZ2 + 1.1, r: 1.9, y: 3.2, label: 'Speak to the Guardian', bust: bustFor('guardian', guard) });
+  // the Tablet of Small Secrets: a rune-cut slab beside the Guardian, only once the Last Watch is won
+  {
+    const TX = GX + 1.9;
+    const TZ = GZ2 + 0.6;
+    const tab = new THREE.Group();
+    tab.position.set(TX, 0, TZ);
+    tab.rotation.y = -0.5;
+    root.add(tab);
+    const stoneM = new THREE.MeshLambertMaterial({ color: 0x8a867c, flatShading: true });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.25, 0.7), new THREE.MeshLambertMaterial({ color: 0x5d5a55, flatShading: true }));
+    base.position.y = 0.12;
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.5, 0.22), stoneM);
+    slab.position.y = 1.0;
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.22, 10, 1, false, 0, Math.PI), stoneM);
+    top.rotation.set(Math.PI / 2, 0, Math.PI / 2);
+    top.position.y = 1.75;
+    for (const m of [base, slab, top]) {
+      m.castShadow = true;
+      tab.add(m);
+    }
+    const runeMat = new THREE.MeshBasicMaterial({ color: 0xffc98a, transparent: true, opacity: 0.8, toneMapped: false });
+    for (let k = 0; k < 6; k++) {
+      const r = new THREE.Mesh(new THREE.BoxGeometry(0.55 - (k % 3) * 0.12, 0.04, 0.02), runeMat);
+      r.position.set(-0.05 + (k % 2) * 0.06, 0.55 + k * 0.17, 0.12);
+      tab.add(r);
+    }
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.17, 8), runeMat);
+    ring.position.set(0, 1.72, 0.12);
+    tab.add(ring);
+    const tabGlow = halo(tab, 0xffc98a, 2.2, 0.25);
+    tabGlow.position.set(0, 1.1, 0.3);
+    const tabCol = { x: TX, z: TZ, r: 0 };
+    colliders.push(tabCol);
+    const tabIt = { id: 'tablet', x: TX - 0.3, z: TZ + 0.9, r: 0, y: 2.2, label: 'Read the stone tablet' };
+    interactables.push(tabIt);
+    updaters.push((dt, t) => {
+      const shown = trialCleared('gate');
+      tab.visible = shown;
+      tabCol.r = shown ? 0.6 : 0;
+      tabIt.r = shown ? 1.6 : 0;
+      if (shown) {
+        runeMat.opacity = 0.6 + Math.sin(t * 1.4) * 0.25;
+        tabGlow.material.opacity = 0.18 + Math.sin(t * 1.4) * 0.08;
+      }
+    });
+  }
   const gateIt = { id: 'gate', x: -0.6, z: GZ + 2.6, r: 1.6, y: 4.0, label: 'Push open the Eternal Gate' };
   interactables.push(gateIt);
   updaters.push(() => (gateIt.label = opening ? 'Look beyond the Eternal Gate' : 'Push open the Eternal Gate'));

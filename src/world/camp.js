@@ -2,7 +2,7 @@
 // Builds terrain, props, distant landmarks, lights and the camp's characters,
 // and returns what the game loop needs (colliders, interactables, updaters).
 import * as THREE from 'three';
-import { Batch, flatMat, fbm, rng, S, faceScreen, PAL, glowTexture } from './geo.js';
+import { Batch, flatMat, fbm, rng, S, faceScreen, PAL, glowTexture, mistTexture } from './geo.js';
 import * as P from './props.js';
 import { Fire, Ash, Mist, veil } from './effects.js';
 import { makeDagger } from './player.js';
@@ -353,16 +353,19 @@ export function buildCamp(scene, { quality = 'high' } = {}) {
     }
   }
 
-  // ---------------- the route: barriers on the roads that aren't open yet ----------------
-  // The roads open one at a time, clockwise from the Forge (ROUTE in build.js). A sealed road has
-  // a lashed-timber barricade and a wall of pale runes across it; it lifts once the road opens.
-  const BAR_T = 13.9; // how far along the road the barricade stands
+  // ---------------- the route: what closes the roads that aren't open yet ----------------
+  // The roads open one at a time, clockwise from the Forge (ROUTE in build.js). A sealed road is
+  // swallowed by a wall of thick, slow-rolling mist that thins away once the road opens. The Gate
+  // road has a heavy timber-and-iron gate instead, right behind the Guardian; it swings open.
+  const BAR_T = 13.9; // how far along the road the seal stands
   const locById = Object.fromEntries(locations.map((l) => [l.id, l]));
   const the = (name) => name.replace(/^The /, 'the '); // mid-sentence
   const sealed = [];
   const wood = new THREE.MeshLambertMaterial({ color: 0x4a3626, flatShading: true });
   const woodD = new THREE.MeshLambertMaterial({ color: 0x35271c, flatShading: true });
-  const rope = new THREE.MeshLambertMaterial({ color: 0x8a7650, flatShading: true });
+  const iron = new THREE.MeshLambertMaterial({ color: 0x3b3a3e, flatShading: true });
+  const stone = new THREE.MeshLambertMaterial({ color: 0x6b6862, flatShading: true });
+  const fogTex = mistTexture(256, 13);
   for (const id of ROUTE) {
     const l = locById[id];
     if (!l?.road) continue;
@@ -373,40 +376,74 @@ export function buildCamp(scene, { quality = 'high' } = {}) {
     const q = at(ux * BAR_T, uy * BAR_T);
     const g = new THREE.Group();
     g.position.set(q.x, heightAt(q.x, q.z) - 0.05, q.z);
-    g.rotation.y = faceScreen(ux, uy); // local x runs across the road, local z along it
+    g.rotation.y = faceScreen(ux, uy); // local x runs across the road, local z along it (-z = away from camp)
     scene.add(g);
-    const part = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
+    const part = (geo, mat, x, y, z, parent = g) => {
       const m = new THREE.Mesh(geo, mat);
       m.position.set(x, y, z);
-      m.rotation.set(rx, ry, rz);
       m.castShadow = true;
-      g.add(m);
+      parent.add(m);
       return m;
     };
-    // two posts, two cross beams, and sharpened stakes leaning out towards the road beyond
-    for (const sx of [-1, 1]) {
-      part(new THREE.CylinderGeometry(0.11, 0.13, 1.7, 6), woodD, sx * 1.65, 0.85, 0);
-      part(new THREE.CylinderGeometry(0.13, 0.13, 0.12, 6), rope, sx * 1.65, 1.15, 0);
+    const road = { id, ux, uy, g, closed: !roadOpen(id), k: roadOpen(id) ? 0 : 1 };
+
+    if (id === 'gate') {
+      // two squat stone pillars and a pair of timber leaves bound in iron
+      for (const sx of [-1, 1]) {
+        part(new THREE.BoxGeometry(0.55, 2.6, 0.55), stone, sx * 1.95, 1.3, 0);
+        part(new THREE.BoxGeometry(0.7, 0.18, 0.7), stone, sx * 1.95, 2.67, 0);
+        part(new THREE.ConeGeometry(0.22, 0.4, 4), stone, sx * 1.95, 2.95, 0).rotation.y = Math.PI / 4;
+        // a low fence running off into the rocks either side
+        for (let k = 0; k < 3; k++) part(new THREE.CylinderGeometry(0.07, 0.08, 1.3, 5), woodD, sx * (2.6 + k * 0.7), 0.65, 0.05);
+        part(new THREE.BoxGeometry(2.2, 0.1, 0.08), wood, sx * 3.3, 1.0, 0.05);
+        part(new THREE.BoxGeometry(2.2, 0.1, 0.08), wood, sx * 3.3, 0.5, 0.05);
+      }
+      road.leaves = [-1, 1].map((sx) => {
+        const hinge = new THREE.Group();
+        hinge.position.set(sx * 1.67, 0, 0);
+        g.add(hinge);
+        const w = 1.62; // each leaf
+        const cx = -sx * w / 2;
+        for (let k = 0; k < 5; k++) part(new THREE.BoxGeometry(0.26, 2.15 + (k === 4 ? 0.2 : 0), 0.1), k % 2 ? wood : woodD, cx + (-sx) * (-w / 2 + 0.16 + k * 0.32), 1.15, 0, hinge);
+        for (const y of [0.45, 1.15, 1.85]) part(new THREE.BoxGeometry(w, 0.1, 0.14), iron, cx, y, 0.02, hinge);
+        part(new THREE.BoxGeometry(0.08, 1.9, 0.14), iron, cx, 1.15, 0.03, hinge).rotation.z = sx * 0.62; // diagonal brace
+        part(new THREE.TorusGeometry(0.1, 0.025, 4, 8), iron, -sx * (w - 0.15), 1.1, 0.12, hinge); // ring pull
+        return { hinge, sx };
+      });
+      // a little mist pooling at the foot of the gate
+      for (let k = 0; k < 4; k++) {
+        const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: fogTex, color: 0x9aa0b0, transparent: true, opacity: 0.25, depthWrite: false }));
+        s.position.set(-1.8 + k * 1.2, 0.4, -0.6);
+        s.scale.set(2.6, 1.2, 1);
+        g.add(s);
+      }
+    } else {
+      // a wall of thick mist: big fog sprites stacked across and through the road, each drifting
+      road.puffs = [];
+      for (let k = 0; k < 16; k++) {
+        const mat = new THREE.SpriteMaterial({ map: fogTex, color: k % 3 ? 0x9298a8 : 0xb3b8c6, transparent: true, opacity: 0, depthWrite: false });
+        const s = new THREE.Sprite(mat);
+        const x = -2.6 + (k % 6) * 1.05 + (rand() - 0.5) * 0.5;
+        const y = 0.6 + Math.floor(k / 6) * 0.9 + rand() * 0.4;
+        const z = -0.4 - rand() * 2.4;
+        const sc = 2.6 + rand() * 1.6;
+        s.position.set(x, y, z);
+        s.scale.set(sc, sc * 0.8, 1);
+        s.renderOrder = 3;
+        g.add(s);
+        road.puffs.push({ s, x, y, z, o: 0.42 + rand() * 0.2, ph: rand() * 6.28 });
+      }
+      // a low blanket of fog on the ground leading into it
+      const blanket = new THREE.Mesh(new THREE.PlaneGeometry(6, 5), new THREE.MeshBasicMaterial({ map: fogTex, color: 0xa0a6b4, transparent: true, opacity: 0, depthWrite: false }));
+      blanket.rotation.x = -Math.PI / 2;
+      blanket.position.set(0, 0.25, -1.2);
+      blanket.renderOrder = 2;
+      g.add(blanket);
+      road.blanket = blanket;
     }
-    part(new THREE.BoxGeometry(3.6, 0.16, 0.14), wood, 0, 0.55, 0.02, 0, 0, 0.04);
-    part(new THREE.BoxGeometry(3.6, 0.16, 0.14), wood, 0, 1.05, -0.02, 0, 0, -0.05);
-    for (let k = 0; k < 5; k++) {
-      const x = -1.2 + k * 0.6;
-      part(new THREE.ConeGeometry(0.07, 1.5, 5), wood, x, 0.55, 0.35, 0.75, 0, (k % 2 ? 1 : -1) * 0.08);
-    }
-    // a wall of pale runes just behind it
-    const veilMat = new THREE.MeshBasicMaterial({ color: 0x8fb8ff, transparent: true, opacity: 0.2, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-    const veil = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.6), veilMat);
-    veil.position.set(0, 1.3, -0.25);
-    g.add(veil);
-    for (let k = 0; k < 4; k++) {
-      const rune = new THREE.Mesh(new THREE.RingGeometry(0.13, 0.18, 6), new THREE.MeshBasicMaterial({ color: 0xcfe0ff, transparent: true, opacity: 0.7, side: THREE.DoubleSide, toneMapped: false }));
-      rune.position.set(-1.2 + k * 0.8, 1.55 + (k % 2) * 0.25, -0.24);
-      g.add(rune);
-    }
-    const road = { id, ux, uy, g, veilMat, closed: !roadOpen(id) };
     sealed.push(road);
-    // read the barrier (the Gate road has the Guardian instead)
+
+    // read the mist (the Gate road has the Guardian to ask instead)
     if (id !== 'gate') {
       const ip = at(ux * (BAR_T - 1.1), uy * (BAR_T - 1.1));
       road.it = {
@@ -415,16 +452,16 @@ export function buildCamp(scene, { quality = 'high' } = {}) {
         z: ip.z,
         r: 1.7,
         y: 1.9,
-        label: 'Examine the barrier',
+        label: 'Look into the mist',
         talk: () => {
           const prev = ROUTE.slice(0, ROUTE.indexOf(id)).filter((r) => !trialPassed(r));
           const next = locById[prev[0]];
           return {
-            name: 'A sealed road',
+            name: 'A road lost in mist',
             title: l.name,
             lines: [
-              `Lashed timber, and behind it a wall of pale runes. The road to ${the(l.name)} is shut.`,
-              next ? `The runes will only fade once you have walked the road to ${the(next.name)}, to the ${next.dir}.` : 'The runes are already fading.',
+              `The mist here is thick as wool. Somewhere beyond it is the road to ${the(l.name)}, but every step in turns you back towards the fire.`,
+              next ? `It will only lift once you have walked the road to ${the(next.name)}, to the ${next.dir}.` : 'It is already starting to thin.',
               'The roads of the kingdom open one at a time, starting at the Forge and going round like the hand of a clock.',
             ],
           };
@@ -436,9 +473,23 @@ export function buildCamp(scene, { quality = 'high' } = {}) {
   updaters.push((dt, t) => {
     for (const r of sealed) {
       r.closed = !roadOpen(r.id);
-      r.g.visible = r.closed;
+      // k eases from 1 (sealed) to 0 (open) so the mist thins and the gate swings slowly
+      r.k += ((r.closed ? 1 : 0) - r.k) * Math.min(1, dt * 0.8);
       if (r.it) r.it.r = r.closed ? 1.7 : 0;
-      if (r.closed) r.veilMat.opacity = 0.16 + Math.sin(t * 1.6 + r.ux * 3) * 0.06;
+      if (r.leaves) {
+        for (const { hinge, sx } of r.leaves) hinge.rotation.y = sx * (1 - r.k) * 1.45; // swing away from the camp
+        continue;
+      }
+      r.g.visible = r.k > 0.01;
+      if (!r.g.visible) continue;
+      for (const p of r.puffs) {
+        p.s.position.x = p.x + Math.sin(t * 0.25 + p.ph) * 0.45;
+        p.s.position.y = p.y + Math.sin(t * 0.4 + p.ph * 2) * 0.12;
+        p.s.material.rotation = Math.sin(t * 0.1 + p.ph) * 0.3;
+        p.s.material.opacity = p.o * r.k * (0.85 + Math.sin(t * 0.6 + p.ph) * 0.15);
+      }
+      r.blanket.material.opacity = 0.35 * r.k;
+      r.blanket.rotation.z = t * 0.02;
     }
   });
 
@@ -593,7 +644,7 @@ export function buildCamp(scene, { quality = 'high' } = {}) {
       if (!(roadDist(sx, sy) < PATH_W && r < ROAD_END)) return false;
     }
     if (waterDepth(x, z) > 0.18) return false; // no wading into the pool
-    // a sealed road: nothing past its barricade
+    // a sealed road: nothing past its mist (or the Gate road's gate)
     if (r > 11) {
       const { sx, sy } = toS(x, z);
       for (const rd of sealed) {

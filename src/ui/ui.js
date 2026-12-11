@@ -14,9 +14,10 @@ const stack = []; // open panels, top last
 let dialogueOpen = false;
 let archiveOpen = false;
 let titleOpen = false;
+let creditsOpen = false;
 const blockFns = new Set();
 export const onBlock = (fn) => blockFns.add(fn);
-export const isBlocking = () => stack.length > 0 || dialogueOpen || archiveOpen || titleOpen;
+export const isBlocking = () => stack.length > 0 || dialogueOpen || archiveOpen || titleOpen || creditsOpen;
 const notify = () => {
   document.body.classList.toggle('blocking', isBlocking());
   document.body.classList.toggle('talking', dialogueOpen);
@@ -395,4 +396,52 @@ export function initUI() {
       actionHandler(`touch-${b.dataset.touch}`);
     }),
   );
+}
+
+// ---------------- end credits ----------------
+// Rolls up the screen over a dark veil. Click, Esc, Enter or Space skips (after a moment).
+export function rollCredits(onDone) {
+  if (creditsOpen) return;
+  creditsOpen = true;
+  notify();
+  const el = document.createElement('div');
+  el.id = 'credits';
+  el.innerHTML = `<div class="credits-roll">${H.creditsHTML()}</div><p class="credits-skip">Click or press Esc to skip</p>`;
+  document.body.appendChild(el);
+  const roll = $('.credits-roll', el);
+  requestAnimationFrame(() => {
+    el.classList.add('open');
+    // about 38 px a second, whatever the screen size
+    const dist = roll.offsetHeight + innerHeight;
+    const secs = Math.max(30, dist / 38);
+    roll.style.setProperty('--roll-from', `${innerHeight}px`);
+    roll.style.setProperty('--roll-to', `${-roll.offsetHeight}px`);
+    roll.style.animation = `credits-roll ${secs}s linear forwards`;
+    roll.addEventListener('animationend', finish, { once: true });
+  });
+  let canSkip = false;
+  setTimeout(() => (canSkip = true), 1200);
+  const key = (e) => {
+    if (['Escape', 'Enter', ' '].includes(e.key)) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (canSkip) finish();
+    }
+  };
+  const click = () => canSkip && finish();
+  addEventListener('keydown', key, true);
+  el.addEventListener('click', click);
+  let done = false;
+  function finish() {
+    if (done) return;
+    done = true;
+    removeEventListener('keydown', key, true);
+    el.classList.remove('open');
+    setTimeout(() => {
+      el.remove();
+      creditsOpen = false;
+      notify();
+      onDone?.();
+    }, 900);
+  }
 }

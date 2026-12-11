@@ -1,3 +1,4 @@
+import { MUSIC_CREDITS } from '../game/music.js';
 // HTML for every panel. Content comes from content.js; progress from state.js.
 import { profile, skills, experience, projects, allProjectsUrl, locations, resumes } from '../content.js';
 
@@ -140,7 +141,7 @@ export function signHTML(id) {
     </div>
     ${
       l.open && !roadOpen(l.id)
-        ? `<p>${l.id === 'gate' ? 'The Guardian of the Eternal Gate stands on this road. He lets no one pass until the other four trials are done.' : 'A barricade and a wall of pale runes close this road.'} The roads open one at a time, clockwise from the Forge. Next: <b>${L[nextRoad()]?.name}</b>, to the ${L[nextRoad()]?.dir}.</p>
+        ? `<p>${l.id === 'gate' ? 'The Guardian of the Eternal Gate stands on this road. He keeps the gate behind him shut until the other four trials are done.' : 'Thick mist swallows this road.'} The roads open one at a time, clockwise from the Forge. Next: <b>${L[nextRoad()]?.name}</b>, to the ${L[nextRoad()]?.dir}.</p>
     <div class="btn-row"><button class="btn" data-act="archive:${l.id}">Read ${l.section} now</button></div>`
         : l.open && !trialPassed(l.id)
         ? `<p>The road is guarded: <b>${TRIALS[l.id].title}</b>. ${TRIALS[l.id].goal} to pass, and choose a reward from what lies beyond.</p>
@@ -424,7 +425,11 @@ export function settingsHTML() {
         ${['auto', 'high', 'low'].map((q) => `<option value="${q}" ${s.quality === q ? 'selected' : ''}>${q[0].toUpperCase() + q.slice(1)}</option>`).join('')}
       </select></label>
     <label><span>Ambient motion (ash, mist)</span><input type="checkbox" data-set="motion" ${s.motion ? 'checked' : ''}></label>
+    <label><span>Music volume</span><input type="range" min="0" max="1" step="0.05" data-set="music" value="${s.music ?? 0.5}"></label>
     <p class="muted small">Graphics changes apply after a reload.</p>
+    <details class="music-credits"><summary class="muted small">Music credits</summary>
+      <ul class="muted small">${MUSIC_CREDITS.map(([t, a, l]) => `<li>“${t}” by ${a} (${l}), via OpenGameArt.org</li>`).join('')}</ul>
+    </details>
   </div>`;
 }
 
@@ -492,3 +497,61 @@ export function archiveHTML() {
 }
 
 export const archiveAnchor = { academy: 'education', forge: 'skills', dungeons: 'projects', hall: 'experience', gate: 'contact', camp: 'about' };
+
+// ---- end credits (rolled by ui.rollCredits) ----
+export function creditsHTML() {
+  const block = (head, rows) => `<section><h3>${head}</h3>${rows.map((r) => (Array.isArray(r) ? `<p><span>${r[0]}</span><b>${r[1]}</b></p>` : `<p class="solo">${r}</p>`)).join('')}</section>`;
+  return `
+    <p class="credits-kicker">The Forgotten Kingdom</p>
+    <h2>A portfolio by<br>${profile.name}</h2>
+    ${block('Created by', [['Design, code, 3D models', profile.name], ['World, story and writing', profile.name], ['Concept art', profile.name]])}
+    ${block('The camp', [['Knight of the fourth-Wall', 'Sir Wade'], ['The Cajun Cardmaster', 'Monsieur LeBeau'], ['The masked one by the fire', 'Autumn'], ['Keeper of the Eternal Gate', 'The Guardian'], ['Keeper of the forge', 'The Smith'], ['Keeper of the Academy', 'The Archivist']])}
+    ${block('Also starring', [['The black cat', 'Bober Kulba'], ['The white cat', 'Snowbell'], ['Bonk Potato', 'Anky the ankylosaurus'], ['A small land shark', 'Nibbles'], ['Professionally asleep', 'Tank the Snorlax'], ['Last sentinel of the Spider Order', 'Rivet']])}
+    ${block('Final boss', [['The Dragon of the Last Watch', 'Twin Dragon'], ['Stage two', 'Autumn'], ['Stage three', profile.name]])}
+    ${block('Music', MUSIC_CREDITS.map(([t, a, l]) => [`“${t}”`, `${a} · ${l}`]))}
+    <p class="credits-note">Music via OpenGameArt.org</p>
+    ${block('Built with help from', [['Code, models and writing partner', 'Claude (Anthropic)'], ['Concept art and ideas', 'Gemini (Google)']])}
+    ${block('Built with', [['3D', 'three.js'], ['Tooling', 'Vite'], ['Everything else', 'by hand, in code']])}
+    ${block('Special thanks', ['Everyone who walked every road instead of scrolling past', 'and you, traveller'])}
+    <p class="credits-end">Thank you for playing.</p>
+    <p class="credits-fire">The fire at the camp will keep burning.</p>`;
+}
+
+// ---- the tablet at the Eternal Gate (after the final fight): every reference and secret ----
+export function secretsHTML() {
+  const group = (head, items) => `<h4>${head}</h4><ul class="secrets">${items.map(([a, b]) => `<li><b>${a}</b><span>${b}</span></li>`).join('')}</ul>`;
+  return `
+    <p class="lore">A slab of pale stone, set into the ground beside the Guardian. It wasn’t here before. Its runes only show once the last door has been fought for.</p>
+    ${group('Who’s who', [
+      ['Sir Wade', 'Wade Wilson, Deadpool: the fourth-wall breaking, the tacos, and the “friendly neighbourhood Spi—” slip.'],
+      ['Monsieur LeBeau', 'Remy LeBeau, Gambit: the Cajun card shark who calls everyone cher. Wade nearly says “Gamb—” in the intro.'],
+      ['Nibbles', 'Jeff the Land Shark from Marvel Rivals, the shark who plays volleyball better than everyone.'],
+      ['Tank', 'A Snorlax, of course. Professionally asleep.'],
+      ['Rivet', 'A nod to the whole Spider-Verse: the last sentinel of the Spider Order.'],
+      ['Anky the ankylosaurus', 'Akhilesh’s favourite dinosaur, and a nod to ARK: Survival Evolved.'],
+      ['Autumn', 'Akhilesh’s own handle. The masked one by the fire was the developer all along.'],
+    ])}
+    ${group('Pieces of Akhilesh', [
+      ['Bober Kulba and Snowbell', 'His real cats, black and white, keeping the fire in real life too.'],
+      ['The beach and the water', 'His love for beaches and swimming.'],
+      ['The volleyball court', 'He plays volleyball, so Sir Wade and LeBeau have to as well.'],
+      ['The cookpot', 'His love for cooking, and it makes the camp feel lived in.'],
+    ])}
+    ${group('Souls-like nods', [
+      ['The bonfire', 'Rest at the fire, the camp is your hub, and the fire “will keep burning”.'],
+      ['“You died”', 'The death screen, and every trial restarting from the top.'],
+      ['The Guardian', 'A gatekeeper who will not move until the other bosses are down.'],
+      ['The Last Watch', 'A three-phase final boss: a dragon, a masked swordsman, then the one who made it all.'],
+    ])}
+    ${group('Secrets', [
+      ['Nothing but the Ember', 'Beat the Last Watch carrying only the dagger from the bonfire for the secret ending.'],
+      ['The Beta Tester’s Charm', 'The NetEase echo’s gift: Akhilesh beta tested Marvel Rivals in 2024.'],
+      ['Old friends', 'Type certain names when Sir Wade asks for yours. A few of Akhilesh’s friends get their nicknames back.'],
+      ['The untidy note', 'A scrap of parchment hidden around the camp.'],
+    ])}
+    ${group('Breaking the fourth wall', [
+      ['Claude tokens', 'Sir Wade blames the default character on the developer running out of Claude tokens. True story.'],
+      ['Rally number ten thousand', 'The volleyball match restarts every time someone opens the page.'],
+    ])}
+    <p class="muted small">Found something that isn’t on this tablet? Then you know the kingdom better than its stone does.</p>`;
+}
