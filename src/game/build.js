@@ -49,6 +49,16 @@ export const GEAR = {
   },
 };
 
+// Autumn's gun: offered at the fire once Sir Wade and Monsieur LeBeau have run out of things to say.
+// Homing bullets that put anything down in one shot. Akhilesh knows about it (he made it): carry it
+// into the last fight and he uses it on you first, then sends you back to the start.
+export const GUN = {
+  name: 'The Developer’s Revolver',
+  effect: 'Fires bullets that hunt down the nearest enemy. One shot puts anything down.',
+  attack: { kind: 'bolt', style: 'gun', windup: 0.05, dmg: 9999, speed: 24, range: 22, cd: 0.6, homing: true, seeker: true, color: 0xffd257 },
+};
+export const hasGun = () => !!getBuild().gun;
+
 // Relics from the Dungeons: one per project, an active ability on Q with a cooldown.
 export const RELICS = {
   rala: { name: "Duelist's Mirror", type: 'Mirror', color: 0x9fd4ff, cd: 6, effect: 'Q raises a parry for a moment: the next hit is blocked, and a shockwave stuns everything near you.' },
@@ -105,7 +115,8 @@ export const ACCESSORIES = [
 // Quick, short stabs: one puts a slime down, six a big one. Close to the Longsword against a
 // single enemy, with less reach and a narrower arc, so the Forge weapons still feel like upgrades.
 const BASE_ATTACK = { kind: 'melee', style: 'stab', dmg: 2, range: 1.8, arc: 100, cd: 0.34, color: 0xcfe0ff };
-export const hasDagger = () => !!state.items?.dagger;
+// armed at all: the dagger, or the gun that replaced it (or a Forge weapon that replaced the gun)
+export const hasDagger = () => !!state.items?.dagger || !!state.build?.gun || !!state.build?.weapon;
 
 export const forgeRewards = () =>
   skills.map((s) => ({
@@ -127,6 +138,7 @@ export function getBuild() {
 export function loadout() {
   const skill = skills.find((k) => k.key === getBuild().weapon);
   const gear = skill && GEAR[skill.type];
+  if (getBuild().gun) return { dagger: hasDagger(), type: 'Gun', color: GUN.attack.color };
   return { dagger: hasDagger(), type: gear ? skill.type : null, color: gear?.attack?.color };
 }
 
@@ -154,6 +166,7 @@ export const currentAccessory = () => findAccessory(getBuild().accessory);
 
 export function choose(slot, key) {
   getBuild()[slot] = key;
+  if (slot === 'weapon') getBuild().gun = false; // a Forge weapon replaces the gun
   save();
 }
 
@@ -164,6 +177,7 @@ export function stats() {
   const skill = skills.find((k) => k.key === b.weapon);
   const gear = skill && GEAR[skill.type];
   if (gear?.attack) s.attack = { ...gear.attack };
+  if (b.gun) s.attack = { ...GUN.attack };
   const acc = findAccessory(b.accessory);
   for (const [k, v] of Object.entries(acc?.mods || {})) {
     if (k === 'maxHp') s.maxHp += v;
@@ -179,7 +193,8 @@ export function buildSummary() {
   const b = getBuild();
   const out = [];
   const skill = skills.find((k) => k.key === b.weapon);
-  if (skill) out.push({ slot: 'Weapon', name: skill.name, from: skill.domain, type: skill.type });
+  if (b.gun) out.push({ slot: 'Weapon', name: GUN.name, from: 'Autumn, by the fire', type: 'Gun' });
+  else if (skill) out.push({ slot: 'Weapon', name: skill.name, from: skill.domain, type: skill.type });
   const acc = findAccessory(b.accessory);
   if (acc) out.push({ slot: 'Accessory', name: acc.name, from: acc.org, type: acc.type });
   return out;
@@ -255,7 +270,8 @@ export function currentReward(id) {
 }
 // Winning a trial earns one claim; you spend it in the location itself, at a Forge pedestal
 // or with an echo in the Hall, so you read what you're choosing. One win, one pick.
-export const hasClaim = (id) => !!trialState(id).claim;
+// with Autumn's gun, no other reward can be claimed: the gun is all you get
+export const hasClaim = (id) => !getBuild().gun && !!trialState(id).claim;
 export function claimReward(id, key) {
   if (!hasClaim(id)) return false;
   choose(TRIALS[id].slot, key);
@@ -306,5 +322,5 @@ export function autumnArsenal() {
 // only the dagger: no weapon, spell, relic or accessory taken
 export const isUnarmedRun = () => {
   const b = getBuild();
-  return !b.weapon && !b.spell && !b.relic && !b.accessory;
+  return !b.weapon && !b.gun && !b.spell && !b.relic && !b.accessory;
 };

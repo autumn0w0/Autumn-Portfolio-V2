@@ -42,6 +42,7 @@ const HOLD = {
   Bow: { grip: 0, scale: 0.75, tilt: 0, yaw: Math.PI / 2 },
   Tome: { grip: 0, scale: 0.55, tilt: -1.2, z: 0.12 },
   Shuriken: { grip: 0, scale: 0.4, tilt: -1.3, z: 0.08 },
+  Gun: { grip: -0.12, scale: 0.75, tilt: -1.4, z: 0.05 },
   default: { grip: 0, scale: 0.6, tilt: 0 },
 };
 
@@ -141,6 +142,15 @@ export const STYLES = {
     },
   },
   // bow: bow arm out, the other arm draws and lets go
+  // revolver: arm snaps out straight, kicks up with the shot
+  gun: {
+    dur: 0.3,
+    pose(p, k) {
+      const up = Math.min(1, k * 8) * (1 - Math.max(0, k - 0.7) / 0.3);
+      p.l = (-1.55 - 0.35 * Math.max(0, 1 - Math.abs(k - 0.25) * 8)) * up;
+      p.twist = -0.2 * up;
+    },
+  },
   shoot: {
     dur: 0.36,
     pose(p, k) {

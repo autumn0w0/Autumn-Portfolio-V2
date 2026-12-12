@@ -151,7 +151,7 @@ export function buildCamp(scene, { quality = 'high' } = {}) {
   b.add(new THREE.CylinderGeometry(0.42, 0.5, 0.6, 8), 0x4a3a2c, { pos: [dg.x, 0.3, dg.z], grad: 0.4 });
   b.add(new THREE.CylinderGeometry(0.36, 0.36, 0.02, 8), 0x8a7458, { pos: [dg.x, 0.61, dg.z] }); // cut face
   addCol([{ x: dg.x, z: dg.z, r: 0.55 }]);
-  if (!state.items.dagger) {
+  if (!state.items.dagger && !state.build?.gun) {
     const dagger = makeDagger();
     dagger.scale.setScalar(1.8);
     dagger.position.set(dg.x + 0.05, 0.62, dg.z);

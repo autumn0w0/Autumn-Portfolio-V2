@@ -40,6 +40,18 @@ export function makeGear(type, C) {
       add(new THREE.IcosahedronGeometry(0.13, 0), glowM, 0, 0.78);
       break;
     }
+    case 'Gun': {
+      // an old revolver: long barrel, cylinder, wooden grip, brass fittings, a glowing muzzle
+      add(new THREE.BoxGeometry(0.07, 0.5, 0.08), dark, 0, 0.2);
+      add(new THREE.CylinderGeometry(0.075, 0.075, 0.16, 6), steel, 0, -0.06);
+      add(new THREE.BoxGeometry(0.09, 0.12, 0.12), dark, 0, -0.17);
+      add(new THREE.BoxGeometry(0.08, 0.3, 0.12), wood, 0, -0.33, 0.1, -0.6);
+      add(new THREE.TorusGeometry(0.06, 0.012, 4, 10, Math.PI), gold, 0, -0.24, 0.1, 0, Math.PI / 2, 0);
+      add(new THREE.BoxGeometry(0.1, 0.03, 0.1), gold, 0, 0.05);
+      add(new THREE.BoxGeometry(0.02, 0.05, 0.03), dark, 0, 0.42, -0.05);
+      add(new THREE.TorusGeometry(0.04, 0.014, 4, 10), glowM, 0, 0.46, 0, Math.PI / 2);
+      break;
+    }
     case 'Bow': {
       const arc = add(new THREE.TorusGeometry(0.62, 0.035, 4, 16, Math.PI * 0.9), wood, -0.15, 0, 0, 0, 0, Math.PI * 0.55);
       const a = Math.PI * 0.55;

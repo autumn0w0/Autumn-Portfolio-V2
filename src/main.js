@@ -9,7 +9,7 @@ import { buildAcademy, shortDegree } from './world/academy.js';
 import { buildGate } from './world/gate.js';
 import { buildTrialForge, buildTrialHall, buildTrialDungeons, buildTrialAcademy, buildTrialGate } from './world/trials.js';
 import { Combat } from './game/combat.js';
-import { RELICS, TRIALS, trialState, setTrial, trialPassed, stats, hasDagger, loadout, currentAccessory, currentReward, trialCleared, hasClaim, claimReward, accessoryForJob, currentRelic, currentSpell, spellFrom, roadOpen, nextRoad, fourRoadsDone } from './game/build.js';
+import { RELICS, TRIALS, trialState, setTrial, trialPassed, stats, hasDagger, loadout, currentAccessory, currentReward, trialCleared, hasClaim, claimReward, accessoryForJob, currentRelic, currentSpell, spellFrom, roadOpen, nextRoad, fourRoadsDone, getBuild, hasGun } from './game/build.js';
 import { Player } from './world/player.js';
 import { marker } from './world/effects.js';
 import { initInput, moveVector, take, push, setEnabled } from './game/input.js';
@@ -19,6 +19,7 @@ import * as ui from './ui/ui.js';
 import * as H from './ui/panels.js';
 import { drawPortrait } from './ui/portrait.js';
 import { musicForArea, playTrack, setMusicVolume } from './game/music.js';
+import { setSfxVolume, swing as sfxSwing } from './game/sfx.js';
 
 // ---------------- renderer ----------------
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -161,6 +162,11 @@ function startTrial() {
       if (data.text === 'Akhilesh') playTrack('boss-akhilesh');
     }
     if (type === 'won') trialWon();
+    // you brought the gun to the last fight: Akhilesh restarts your whole journey
+    if (type === 'cheat') {
+      reset();
+      location.reload();
+    }
     // a conversation in the middle of a fight (Autumn, between the second and third stages):
     // the fight waits while it is open, and goes on when it closes
     if (type === 'talk') ui.openDialogue({ farewell: false, ...data });
@@ -177,7 +183,7 @@ function trialWon() {
   ui.setTimer(null);
   if (id === 'gate') return finalWon();
   setTrial(id, { status: 'cleared', claim: true });
-  setTimeout(() => ui.banner(id === 'hall' ? 'The bell tolls' : 'Trial complete', TRIALS[id].claimHint), 300);
+  setTimeout(() => ui.banner(id === 'hall' ? 'The bell tolls' : 'Trial complete', hasGun() ? 'You carry the gun: no reward for you' : TRIALS[id].claimHint), 300);
   setTimeout(() => goTo(id, { force: true }), 3200);
 }
 
@@ -499,7 +505,24 @@ const handlers = {
             'Bober Kulba has forgiven you. Mostly. Snowbell is still thinking about it.',
           ]
         : autumnLines(),
-      options: [],
+      // he'll offer the gun any time you ask, until you take it
+      options: hasGun() || trialCleared('gate') ? [] : [{ label: 'Ask about his weapon', act: 'gun-ask' }],
+    });
+  },
+  gunOffer() {
+    ui.openDialogue({
+      name: 'Autumn',
+      title: 'The masked one by the fire',
+      lines: [
+        'You noticed it, then.',
+        'Fine. I have this. A very powerful weapon. Don’t ask where it came from.',
+        'It fires bullets that hunt down whatever’s nearest. One shot, and anything goes down.',
+        'Do you want to use it?',
+      ],
+      options: [
+        { label: 'Take the gun', act: 'gun-yes', choice: true },
+        { label: 'Leave it', act: 'gun-no', choice: true },
+      ],
     });
   },
   // the folk of the camp: each interactable carries its own lines
@@ -628,6 +651,10 @@ const panels = {
             save();
             applyMotion();
             if (k === 'music') setMusicVolume();
+            if (k === 'sfx') {
+              setSfxVolume();
+              sfxSwing('slash'); // a sample at the new level
+            }
           }),
         ),
     }),
@@ -663,6 +690,36 @@ ui.onAction((act) => {
     });
   if (act === 'intro-pick') return introNext?.();
   if (act === 'intro-name') return introName?.();
+  if (act === 'gun-ask') {
+    const bust = area?.interactables.find((it) => it.id === 'npc')?.bust;
+    ui.closeDialogue();
+    ui.setSpeaker(bust);
+    handlers.gunOffer();
+    ui.setSpeaker(null);
+    return;
+  }
+  if (act === 'gun-yes') {
+    getBuild().gun = true;
+    // the gun replaces the dagger: out of your hands, and off the stump if it's still there
+    if (state.items) delete state.items.dagger;
+    const stump = area?.interactables.find((it) => it.id === 'dagger');
+    if (stump) {
+      area.scene.remove(stump.mesh);
+      area.scene.remove(stump.glint);
+      area.interactables.splice(area.interactables.indexOf(stump), 1);
+    }
+    save();
+    player.setLoadout(loadout());
+    ui.closeDialogue();
+    ui.openDialogue({ name: 'Autumn', title: 'The masked one by the fire', bust: area?.interactables.find((it) => it.id === 'npc')?.bust, lines: ['Good. It’s yours.', 'Try not to let it go to your head.'], options: [] });
+    ui.toast('You got the Developer’s Revolver', 2600);
+    return;
+  }
+  if (act === 'gun-no') {
+    ui.closeDialogue();
+    ui.openDialogue({ name: 'Autumn', title: 'The masked one by the fire', bust: area?.interactables.find((it) => it.id === 'npc')?.bust, lines: ['Smart. Or boring. Hard to tell with you.', 'It’ll be here if you change your mind.'], options: [] });
+    return;
+  }
   if (act === 'restart-yes') {
     reset();
     location.reload();

@@ -11,7 +11,8 @@ import { S, faceScreen, glowTexture } from './geo.js';
 import { buildAdventurer, buildAutumn, makeKnight, makeWynn, makeShark, makeTank, makeSpiderBot, makeCat, LOOKS, bustFor } from './characters.js';
 import { Fire, textSprite } from './effects.js';
 import * as P from './props.js';
-import { trialCleared, fourRoadsDone } from '../game/build.js';
+import { trialCleared, fourRoadsDone, hasGun } from '../game/build.js';
+import { state, save } from '../game/state.js';
 
 const TAU = Math.PI * 2;
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -146,9 +147,48 @@ function picker(pool, n) {
   };
 }
 
+// Lines that remember which ones you've heard (saved), so the camp knows when you've heard them all.
+// random: pick unheard lines first; otherwise go round in order.
+function tracked(key, lines, per, random) {
+  heardLines[key] = lines.length;
+  let i = 0;
+  return () => {
+    state.heard ||= {};
+    const seen = new Set(state.heard[key] || []);
+    let idx = [];
+    if (random) {
+      const fresh = lines.map((_, k) => k).filter((k) => !seen.has(k));
+      const rest = lines.map((_, k) => k).filter((k) => seen.has(k));
+      const shuffle = (a) => a.sort(() => Math.random() - 0.5);
+      idx = [...shuffle(fresh), ...shuffle(rest)].slice(0, per);
+    } else {
+      for (let k = 0; k < per; k++) idx.push((i + k) % lines.length);
+      i = (i + per) % lines.length;
+    }
+    idx.forEach((k) => seen.add(k));
+    state.heard[key] = [...seen];
+    save();
+    return idx.map((k) => lines[k]);
+  };
+}
+const heardLines = {};
+const heardAll = (key) => (state.heard?.[key] || []).length >= heardLines[key];
+// once both Sir Wade and Monsieur LeBeau have said everything, each sends you to Autumn (once)
+function gunHint(who, lines) {
+  if (hasGun() || trialCleared('gate') || fourRoadsDone()) return null;
+  if (!heardAll('wade') || !heardAll('lebeau')) return null;
+  state.heard ||= {};
+  if (state.heard[`${who}Hint`]) return null;
+  state.heard[`${who}Hint`] = true;
+  state.gunHint = true;
+  save();
+  return lines;
+}
+
 const knightLines = (() => {
   let first = true;
-  const more = picker(
+  const more = tracked(
+    'wade',
     [
       'Yeah, I know. I’m stuck inside Akhilesh’s portfolio. Trust me, I’ve filed several complaints. None have been answered.',
       'Fun fact: Akhilesh built every polygon of me by hand. In code. If you’re hiring, that’s your cue. I accept payment in tacos.',
@@ -160,8 +200,15 @@ const knightLines = (() => {
       'I asked the developer for guns. He gave me a volleyball. I asked for freedom. He gave me another dialogue line.'
     ],
     2,
+    true,
   );
   return () => {
+    const hint = gunHint('wade', [
+      'Okay. You’ve officially heard every line I’ve got. The developer only wrote so many.',
+      'So here’s a bonus one. Go talk to Autumn. He’s been sitting on something by that fire. Something that goes bang.',
+      'You didn’t hear it from me. I’m a knight. Knights don’t snitch. Much.',
+    ]);
+    if (hint) return hint;
     if (first) {
       first = false;
       return [
@@ -173,7 +220,8 @@ const knightLines = (() => {
   };
 })();
 
-const wynnLines = cycler(
+const wynnMore = tracked(
+  'lebeau',
   [
     "Keep your eyes on the ball, ma belle, not on the knight. He talks enough for both of us. Trust me, cher.",
 
@@ -192,7 +240,14 @@ const wynnLines = cycler(
     "Well, hello there, gorgeous. Name's Remy. But for you, cher, you can call me whenever you like."
   ],
   3,
+  false,
 );
+const wynnLines = () =>
+  gunHint('lebeau', [
+    'Ah, cher. I am out of stories. Even a card shark runs out of cards eventually.',
+    'But Autumn, now... Autumn has an ace up his sleeve. A very loud ace.',
+    'Go ask him about it, mon ami. And maybe do not tell the knight I sent you.',
+  ]) || wynnMore();
 
 // ---------------- the volleyball court (bottom) ----------------
 function netTexture() {

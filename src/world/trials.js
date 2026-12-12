@@ -6,7 +6,8 @@ import { Batch, flatMat, rng, glowTexture } from './geo.js';
 import { Fire, Ash, Mist } from './effects.js';
 import { Player } from './player.js';
 import { buildAkhilesh, buildAutumn, makeTwinDragon, bustFor } from './characters.js';
-import { GEAR, SPELLS, autumnArsenal } from '../game/build.js';
+import { GEAR, SPELLS, GUN, autumnArsenal, hasGun } from '../game/build.js';
+import * as sfx from '../game/sfx.js';
 
 const inRect = (x, z, r, pad = 0) => x > r[0] + pad && x < r[2] - pad && z > r[1] + pad && z < r[3] - pad;
 const toWorld = (x, z) => ({ x: (x + z) * Math.SQRT1_2, z: (z - x) * Math.SQRT1_2 });
@@ -1281,6 +1282,57 @@ export function buildTrialGate(scene, { quality = 'high' } = {}) {
     root.add(ball);
     circles.push({ lx, lz, m, ball, t: 0, warn });
   }
+  // fireballs leave burning patches behind for a few seconds
+  const embers = [];
+  function emberPatch(lx, lz, life) {
+    const m = flatMesh(new THREE.CircleGeometry(0.95, 24), 0xff6a20, 0.5, true);
+    m.position.set(lx, 0.05, lz);
+    root.add(m);
+    embers.push({ lx, lz, m, life, max: life });
+  }
+  // the tail sweep: when the wanderer crowds the front rows, the dragon lashes its tail across them
+  let sweep = null;
+  let tailWhip = 0;
+  let tailDir = 1;
+  const SWEEP_ROWS = 5; // the rows nearest the dragon
+  // Akhilesh's fight: the terrace's edges break away in rings as his health drops.
+  // Each ring takes 2 tiles off the sides and 1 off the front and back.
+  let crum = 0;
+  const crumble = { next: 0, warn: null, voids: [], debris: [] };
+  const bounds = (k) => ({ x0: -AX - 0.5 + 2 * k, x1: AX + 0.5 - 2 * k, z0: AZ0 - 0.5 + k, z1: AZ1 + 0.5 - k });
+  function ringMesh(k, color, opacity, additive) {
+    const a = bounds(k);
+    const n = bounds(k + 1);
+    const sh = new THREE.Shape();
+    sh.moveTo(a.x0, a.z0).lineTo(a.x1, a.z0).lineTo(a.x1, a.z1).lineTo(a.x0, a.z1).lineTo(a.x0, a.z0);
+    const hole = new THREE.Path();
+    hole.moveTo(n.x0, n.z0).lineTo(n.x0, n.z1).lineTo(n.x1, n.z1).lineTo(n.x1, n.z0).lineTo(n.x0, n.z0);
+    sh.holes.push(hole);
+    const m = flatMesh(new THREE.ShapeGeometry(sh), color, opacity, additive);
+    m.position.y = 0.04;
+    root.add(m);
+    return m;
+  }
+  function clearHazards() {
+    for (const e of embers) remove(e.m);
+    embers.length = 0;
+    if (sweep) {
+      remove(sweep.m);
+      if (sweep.bar) remove(sweep.bar);
+    }
+    sweep = null;
+    tailWhip = 0;
+  }
+  function clearCrumble() {
+    if (crumble.warn) remove(crumble.warn.m);
+    crumble.warn = null;
+    for (const m of crumble.voids) remove(m);
+    for (const d of crumble.debris) remove(d.m);
+    crumble.voids.length = 0;
+    crumble.debris.length = 0;
+    crumble.next = 0;
+    crum = 0;
+  }
   const minionPts = [
     [-AX + 1, AZ0 + 1.5],
     [AX - 1, AZ0 + 1.5],
@@ -1297,10 +1349,17 @@ export function buildTrialGate(scene, { quality = 'high' } = {}) {
   function walkable(wx, wz) {
     const { x, z } = toLocal(wx, wz);
     // the way out is sealed while the fight is on
+    if (crum && trial.state === 'run') {
+      const n = bounds(crum);
+      return x > n.x0 + PR && x < n.x1 - PR && z > n.z0 + PR && z < n.z1 - PR;
+    }
     if (inRect(x, z, DOOR, PR)) return trial.state !== 'run' || z < AZ1 + 0.4;
     return x > -AX - 0.5 + PR && x < AX + 0.5 - PR && z > AZ0 - 0.5 + PR && z < AZ1 + 0.5 - PR;
   }
-  const inArena = (x, z) => x > -AX + 0.3 && x < AX - 0.3 && z > AZ0 + 0.3 && z < AZ1 - 0.3;
+  const inArena = (x, z) => {
+    const n = bounds(crum);
+    return x > n.x0 + 0.8 && x < n.x1 - 0.8 && z > n.z0 + 0.8 && z < n.z1 - 0.8;
+  };
 
   // ---- geometry helpers for hits ----
   const segDist = (px, pz, ax, az, bx, bz) => {
@@ -1358,6 +1417,10 @@ export function buildTrialGate(scene, { quality = 'high' } = {}) {
       circles.length = 0;
       for (const f of fx) remove(f.mesh);
       fx.length = 0;
+      clearHazards();
+      clearCrumble();
+      if (this.cheatShot) remove(this.cheatShot);
+      this.cheatShot = null;
       if (autumn) scene.remove(autumn.obj);
       autumn = null;
       A = null;
@@ -1421,12 +1484,27 @@ export function buildTrialGate(scene, { quality = 'high' } = {}) {
         return;
       }
       this.sinceHead = (this.sinceHead || 0) + 1;
+      if (pl.z < AZ0 - 0.5 + SWEEP_ROWS && this.lastMove !== 'sweep' && Math.random() < 0.75) {
+        // too close: the tail lashes across the front rows (red first), from one side to the other
+        const warn = enraged ? 0.65 : 0.85;
+        const m = flatMesh(new THREE.PlaneGeometry(AX * 2 + 1, SWEEP_ROWS), 0xff3a2a, 0.12);
+        m.position.set(0, 0.06, AZ0 - 0.5 + SWEEP_ROWS / 2);
+        root.add(m);
+        tailDir = Math.random() < 0.5 ? 1 : -1;
+        sweep = { m, t: 0, warn, dir: tailDir, hit: false, run: this.run };
+        this.emit('say', 'The dragon’s tail coils. Get back!');
+        this.planT = warn + 0.5 + o.gap;
+        this.lastMove = 'sweep';
+        return;
+      }
       if (roll < 0.55) {
-        // fire along rows and columns: one always through the wanderer
+        // fire along rows and columns: one always through the wanderer.
+        // Enraged, it breathes a row and a column through him at once: a cross
         const n = (enraged ? 3 : 2) + (this.hard ? 1 : 0);
         const used = new Set();
         const first = Math.random() < 0.5 ? ['x', snapZ(pl.z)] : ['z', snapX(pl.x)];
-        const list = [first];
+        const list = enraged ? [['x', snapZ(pl.z)], ['z', snapX(pl.x)]] : [first];
+        list.forEach(([a, v]) => used.add(a + v));
         while (list.length < n) {
           const axis = Math.random() < 0.5 ? 'x' : 'z';
           const at = axis === 'x' ? AZ0 + 1 + 2 * Math.floor(Math.random() * ((AZ1 - AZ0) / 2)) : -AX + 1 + 2 * Math.floor(Math.random() * AX);
@@ -1492,9 +1570,34 @@ export function buildTrialGate(scene, { quality = 'high' } = {}) {
         think() {},
       });
       this.emit('banner', { text: 'Autumn', sub: 'The masked one from the fire' });
-      ['Autumn: “You made it.”', 'Autumn: “Show me.”'].forEach((l, i) =>
-        setTimeout(() => this.state === 'run' && this.phase === 'autumn' && this.emit('say', l), 1400 + i * 2400),
-      );
+      // he has a word with you before the fight: nothing moves and he can't be hit until it's over
+      this.phase = 'talk';
+      this.au.untouchable = true;
+      const run = this.run;
+      setTimeout(() => {
+        if (this.state !== 'run' || this.run !== run || !shade) return;
+        this.emit('talk', {
+          name: 'Autumn',
+          title: 'The masked one from the fire',
+          bust: bustFor('autumn', shade.rig),
+          lines: [
+            'So the old lizard finally fell.',
+            'Don’t look so surprised. You’ve sat across the fire from me every night.',
+            'The cats are fine, by the way. I left them somewhere the dragon couldn’t reach.',
+            'Four roads. Four trials. You picked up gear like it was yours to keep.',
+            'But the Gate doesn’t open just because you killed a dragon.',
+            'It opens for whoever gets past me.',
+            'So come on. Show me what the roads taught you.',
+          ],
+          options: [{ label: 'Draw your weapon', act: 'dlg-close' }],
+          onClose: () => {
+            if (this.state !== 'run' || this.run !== run || this.phase !== 'talk' || !this.au) return;
+            this.au.untouchable = false;
+            this.phase = 'autumn';
+            this.emit('say', 'Autumn: “Show me.”');
+          },
+        });
+      }, 1800);
     },
 
     autumnBasicAI(dt, t) {
@@ -1738,7 +1841,57 @@ export function buildTrialGate(scene, { quality = 'high' } = {}) {
         ? ['Akhilesh: “Just the dagger?”', 'Akhilesh: “Then you get everything.”']
         : ['Akhilesh: “You picked your pieces.”', `Akhilesh: “I’ll use the rest.”`];
       this.emit('banner', { text: 'Akhilesh', sub: ar.unarmed ? 'Every weapon. Every spell. Everything.' : 'The one who built this kingdom' });
-      lines.forEach((l, i) => setTimeout(() => this.state === 'run' && this.emit('say', l), 1400 + i * 2200));
+      // you brought his gun: he uses it first
+      if (hasGun()) return this.cheatEnding();
+      // he speaks first; the fight waits until the talk is over
+      this.phase = 'talk';
+      this.au.untouchable = true;
+      const run = this.run;
+      setTimeout(() => {
+        if (this.state !== 'run' || this.run !== run || !autumn) return;
+        this.emit('talk', {
+          name: 'Akhilesh',
+          title: 'The one who built this kingdom',
+          bust: bustFor('akhilesh', autumn.rig),
+          lines: [
+            'There. No more mask.',
+            ar.unarmed
+              ? 'Just the dagger from the fire? You turned down everything I made for you.'
+              : 'Everything you passed on along the way, I kept. Every weapon, every spell.',
+            ar.unarmed ? 'Fine. Then I get all of it.' : 'Now it’s all mine.',
+            'No more trials after this. No more roads. Just you, me and the Gate.',
+            'Let’s start the final battle.',
+          ],
+          options: [{ label: 'Begin the final battle', act: 'dlg-close' }],
+          onClose: () => {
+            if (this.state !== 'run' || this.run !== run || this.phase !== 'talk' || !this.au) return;
+            this.au.untouchable = false;
+            this.phase = 'akhilesh';
+            lines.forEach((l, i) => setTimeout(() => this.state === 'run' && this.emit('say', l), 600 + i * 2200));
+          },
+        });
+      }, 1600);
+    },
+
+    // The gun was Autumn's (Akhilesh's) to begin with. He draws his own and fires once.
+    // The bullet can't be dodged, blocked or survived; then he restarts the whole journey.
+    cheatEnding() {
+      const c = this.combat;
+      this.phase = 'cheat';
+      this.au.untouchable = true;
+      autumn.setLoadout({ type: 'Gun', color: GUN.attack.color });
+      const run = this.run;
+      this.emit('say', 'Akhilesh: “Nice gun. Where do you think it came from?”');
+      setTimeout(() => {
+        if (this.state !== 'run' || this.run !== run || this.phase !== 'cheat') return;
+        autumn.strike('gun');
+        sfx.swing('gun');
+        c.shake = Math.max(c.shake, 0.4);
+        const m = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe08a, toneMapped: false }));
+        m.position.set(this.au.x, 1.1, this.au.z);
+        scene.add(m);
+        this.cheatShot = m;
+      }, 2200);
     },
 
     swapWeapon() {
@@ -2030,6 +2183,7 @@ export function buildTrialGate(scene, { quality = 'high' } = {}) {
             remove(ci.ball);
           }
           circles.length = 0;
+          clearHazards();
           for (const m of c.enemies) if (!m.dead) c.hit(m, 999, 0, 0, 0);
           c.shots.forEach((s) => s.owner !== 'player' && (s.life = 0));
           this.emit('boss', null);
@@ -2044,21 +2198,99 @@ export function buildTrialGate(scene, { quality = 'high' } = {}) {
         if (!e.dead) this.autumnBasicAI(dt, t);
         this.emit('boss', { name: 'Autumn', hp: Math.max(0, e.hp), max: e.maxHp, sub: 'The masked one from the fire' });
         if (e.dead) this.autumnFalls();
+      } else if (this.phase === 'cheat' && this.au) {
+        // the bullet only knows one target
+        const m = this.cheatShot;
+        if (m) {
+          const pp = c.player.obj.position;
+          const dx = pp.x - m.position.x;
+          const dz = pp.z - m.position.z;
+          const d = Math.hypot(dx, dz);
+          const step = Math.min(d, 16 * dt);
+          m.position.x += (dx / (d || 1)) * step;
+          m.position.z += (dz / (d || 1)) * step;
+          c.bursts.emit(m.position.x, 1.1, m.position.z, 0xffd257, 1, 0.5);
+          if (d < 0.4) {
+            remove(m);
+            this.cheatShot = null;
+            // one shot: no ward, no mirror, no charm
+            c.hp = 0;
+            c.dead = true;
+            c.invuln = 0;
+            c.on.onHurt?.(0, c.s.maxHp);
+            c.bursts.emit(pp.x, 1, pp.z, 0xff5a4a, 40, 4);
+            c.shake = 0.6;
+            sfx.playerDeath();
+            c.player.obj.rotation.z = 1.45; // he falls
+            c.player.obj.position.y = 0.25;
+            const run = this.run;
+            setTimeout(() => {
+              if (this.state !== 'run' || this.run !== run) return;
+              this.emit('talk', {
+                name: 'Akhilesh',
+                title: 'The developer',
+                bust: bustFor('akhilesh', autumn.rig),
+                lines: [
+                  'Did you really think I’d hand out a gun that one-shots everything and not keep one for myself?',
+                  'I gave it to you. I’m Autumn, remember? It was a test.',
+                  'I hate cheaters. I spent months building these trials, and you brought a gun to a sword fight.',
+                  'And here’s the thing about fighting the developer: I can do whatever I want.',
+                  'So we’re starting over. All of it. Every road, every trial, from the very first step.',
+                  'This time, earn it.',
+                ],
+                options: [{ label: 'Start the journey again', act: 'dlg-close' }],
+                onClose: () => this.run === run && this.emit('cheat'),
+              });
+            }, 1800);
+          }
+        }
       } else if (this.phase === 'akhilesh' && this.au) {
         const e = this.au;
-        if (!e.dead) this.autumnAI(dt, t);
+        if (!e.dead) {
+          this.autumnAI(dt, t);
+          // the edges give way as he weakens
+          const marks = this.hard ? [0.8, 0.62, 0.44, 0.26, 0.12] : [0.8, 0.6, 0.4, 0.2];
+          if (!crumble.warn && crumble.next < marks.length && e.hp / e.maxHp <= marks[crumble.next]) {
+            crumble.next++;
+            crumble.warn = { m: ringMesh(crum, 0xff3a2a, 0.15), t: 0, max: 2.2 };
+            this.emit('say', crum ? 'More of the terrace starts to crack!' : 'The edges of the terrace are cracking!');
+          }
+        }
         this.emit('boss', { name: 'Akhilesh', hp: Math.max(0, e.hp), max: e.maxHp, sub: `wields the ${A.weapon.toLowerCase()}${A.ward > 0 ? ' · warded' : ''}${A.parryT > 0 ? ' · mirror raised' : ''}`, enraged: this.arsenal.unarmed });
         // autumn leaves drift round
         if (Math.random() < dt * 8) c.bursts.emit(e.x + (Math.random() - 0.5) * 2, 2.5, e.z + (Math.random() - 0.5) * 2, [0xd76b35, 0xf0b45a, 0xa8301e][Math.floor(Math.random() * 3)], 1, 0.6);
         if (e.dead && this.state === 'run') {
-          this.state = 'won';
+          this.phase = 'end';
           // Akhilesh kneels
           autumn.rig.legs.forEach((l) => (l.rotation.x = -1.2));
           autumn.obj.position.y = -0.3;
           for (const m of c.enemies) if (!m.dead) c.hit(m, 999, 0, 0, 0);
           c.shots.forEach((s) => s.owner !== 'player' && (s.life = 0));
           this.emit('boss', null);
-          this.emit('won');
+          // his last words, then the Gate
+          const run = this.run;
+          const unarmed = this.arsenal.unarmed;
+          setTimeout(() => {
+            if (this.state !== 'run' || this.run !== run) return;
+            this.emit('talk', {
+              name: 'Akhilesh',
+              title: 'Kneeling at the Last Watch',
+              bust: bustFor('akhilesh', autumn.rig),
+              lines: [
+                unarmed ? 'With nothing but that dagger. Okay. That’s actually impressive.' : 'Heh. Guess I built you a little too well.',
+                'Every road, every trial, every piece of gear in this kingdom. I made all of it, and you walked through all of it.',
+                'The camp’s free. They can leave whenever they like now. Go tell them.',
+                'The Gate’s open. What’s past it isn’t part of the game.',
+                'It’s where you can actually find me. Come say hi.',
+              ],
+              options: [{ label: 'Walk to the Gate', act: 'dlg-close' }],
+              onClose: () => {
+                if (this.state !== 'run' || this.run !== run) return;
+                this.state = 'won';
+                this.emit('won');
+              },
+            });
+          }, 1600);
         }
       }
 
@@ -2104,12 +2336,127 @@ export function buildTrialGate(scene, { quality = 'high' } = {}) {
           c.bursts.emit(w.x, 0.3, w.z, 0xff8a3d, 26, 4);
           c.shake = Math.max(c.shake, 0.18);
           if (Math.hypot(pl.x - ci.lx, pl.z - ci.lz) < 1.35) c.hurt(1, w.x, w.z);
+          if (this.phase === 'dragon') emberPatch(ci.lx, ci.lz, this.hard ? 4.5 : 3.5);
           remove(ci.m);
           remove(ci.ball);
           ci.done = true;
         }
       }
       for (let i = circles.length - 1; i >= 0; i--) if (circles[i].done) circles.splice(i, 1);
+
+      // ---- burning patches left by fireballs ----
+      for (const em of embers) {
+        em.life -= dt;
+        em.m.material.opacity = Math.min(1, em.life / 0.6) * (0.4 + Math.sin(t * 20 + em.lx) * 0.1);
+        if (Math.random() < dt * 10) {
+          const w = toWorld(em.lx + (Math.random() - 0.5) * 1.4, em.lz + (Math.random() - 0.5) * 1.4);
+          c.bursts.emit(w.x, 0.2, w.z, Math.random() < 0.5 ? 0xff8a3d : 0xffd070, 1, 1.2);
+        }
+        if (em.life > 0.3 && Math.hypot(pl.x - em.lx, pl.z - em.lz) < 0.95) {
+          const w = toWorld(em.lx, em.lz);
+          c.hurt(1, w.x, w.z);
+        }
+        if (em.life <= 0) {
+          remove(em.m);
+          em.done = true;
+        }
+      }
+      for (let i = embers.length - 1; i >= 0; i--) if (embers[i].done) embers.splice(i, 1);
+
+      // ---- the tail sweep ----
+      if (sweep) {
+        sweep.t += dt;
+        if (sweep.t < sweep.warn) sweep.m.material.opacity = 0.12 + (sweep.t / sweep.warn) * 0.3 + Math.sin(t * 30) * 0.05;
+        else {
+          const k = Math.min(1, (sweep.t - sweep.warn) / 0.45);
+          const bx = sweep.dir * (-AX + k * 2 * AX);
+          if (!sweep.bar) {
+            sweep.bar = flatMesh(new THREE.PlaneGeometry(2.4, SWEEP_ROWS), 0xffa040, 0.75, true);
+            sweep.bar.position.set(bx, 0.07, AZ0 - 0.5 + SWEEP_ROWS / 2);
+            root.add(sweep.bar);
+            sweep.m.material.opacity = 0.08;
+            tailWhip = 1;
+            c.shake = Math.max(c.shake, 0.3);
+          }
+          sweep.bar.position.x = bx;
+          for (let q = 0; q < 3; q++) {
+            const w = toWorld(bx + (Math.random() - 0.5) * 2, AZ0 - 0.5 + Math.random() * SWEEP_ROWS);
+            c.bursts.emit(w.x, 0.3, w.z, 0xc8b8a8, 1, 2.2);
+          }
+          if (!sweep.hit && pl.z < AZ0 - 0.5 + SWEEP_ROWS + 0.2 && Math.abs(pl.x - bx) < 1.4) {
+            sweep.hit = true;
+            const w = toWorld(bx - sweep.dir * 2, pl.z);
+            c.hurt(this.hard ? 2 : 1, w.x, w.z);
+          }
+          if (k >= 1) {
+            remove(sweep.m);
+            remove(sweep.bar);
+            sweep = null;
+          }
+        }
+      }
+
+      // ---- the terrace breaking up (Akhilesh) ----
+      if (crumble.warn) {
+        const cw = crumble.warn;
+        cw.t += dt;
+        cw.m.material.opacity = 0.12 + (cw.t / cw.max) * 0.35 + Math.sin(t * (12 + cw.t * 14)) * 0.08;
+        if (Math.random() < dt * 14) {
+          // cracks spit dust before it goes
+          const a = bounds(crum);
+          const side = Math.floor(Math.random() * 4);
+          const lx = side < 2 ? a.x0 + Math.random() * (a.x1 - a.x0) : side === 2 ? a.x0 + Math.random() * 2 : a.x1 - Math.random() * 2;
+          const lz = side === 0 ? a.z0 + Math.random() : side === 1 ? a.z1 - Math.random() : a.z0 + Math.random() * (a.z1 - a.z0);
+          const w = toWorld(lx, lz);
+          c.bursts.emit(w.x, 0.2, w.z, 0x8a8088, 1, 1.4);
+        }
+        if (cw.t >= cw.max) {
+          remove(cw.m);
+          crumble.warn = null;
+          const a = bounds(crum);
+          crumble.voids.push(ringMesh(crum, 0x0c0608, 1));
+          // chunks of the edge tumble away
+          for (let q = 0; q < 40; q++) {
+            const side = q % 4;
+            const lx = side < 2 ? a.x0 + Math.random() * (a.x1 - a.x0) : side === 2 ? a.x0 + Math.random() * 2 : a.x1 - Math.random() * 2;
+            const lz = side === 0 ? a.z0 + Math.random() : side === 1 ? a.z1 - Math.random() : a.z0 + Math.random() * (a.z1 - a.z0);
+            const m = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.25, 0.5), new THREE.MeshLambertMaterial({ color: 0x504c52, flatShading: true }));
+            m.position.set(lx, -0.1, lz);
+            root.add(m);
+            crumble.debris.push({ m, vy: -Math.random() * 1.5, spin: (Math.random() - 0.5) * 6, life: 1.6 });
+          }
+          crum++;
+          c.shake = Math.max(c.shake, 0.5);
+          // anyone left on the broken edge is hurt and thrown back onto solid stone
+          const n = bounds(crum);
+          const keep = (lx, lz) => ({ x: Math.max(n.x0 + 0.9, Math.min(n.x1 - 0.9, lx)), z: Math.max(n.z0 + 0.9, Math.min(n.z1 - 0.9, lz)) });
+          if (!walkable(c.player.x, c.player.z)) {
+            const q = keep(pl.x, pl.z);
+            const w = toWorld(q.x, q.z);
+            c.hurt(1, c.player.x, c.player.z);
+            c.player.place(w.x, w.z, c.player.heading);
+          }
+          if (this.au && autumn) {
+            const al = toLocal(this.au.x, this.au.z);
+            const q = keep(al.x, al.z);
+            const w = toWorld(q.x, q.z);
+            autumn.obj.position.x = this.au.x = w.x;
+            autumn.obj.position.z = this.au.z = w.z;
+          }
+        }
+      }
+      for (const d of crumble.debris) {
+        d.life -= dt;
+        d.vy -= 14 * dt;
+        d.m.position.y += d.vy * dt;
+        d.m.rotation.x += d.spin * dt;
+        d.m.rotation.z += d.spin * 0.7 * dt;
+        if (d.life <= 0) {
+          remove(d.m);
+          d.done = true;
+        }
+      }
+      for (let i = crumble.debris.length - 1; i >= 0; i--) if (crumble.debris[i].done) crumble.debris.splice(i, 1);
 
       // ---- Autumn's telegraphs ----
       const p = c.player.obj.position;
@@ -2218,7 +2565,8 @@ export function buildTrialGate(scene, { quality = 'high' } = {}) {
     });
     wings.forEach((w, i) => (w.rotation.z = (i ? -1 : 1) * (0.25 + Math.sin(t * (breathing ? 4 : 1.6)) * 0.25)));
     torso.scale.y = D.torsoY + Math.sin(t * 1.8) * 0.05;
-    D.tail.forEach((g, k) => (g.position.x = Math.sin((k / 9) * 2.2) * 2.2 + Math.sin(t * 1.1 - k * 0.4) * 0.12 * k));
+    tailWhip = Math.max(0, tailWhip - dt * 1.6);
+    D.tail.forEach((g, k) => (g.position.x = Math.sin((k / 9) * 2.2) * 2.2 + Math.sin(t * 1.1 - k * 0.4) * 0.12 * k + tailWhip * tailDir * Math.sin(tailWhip * Math.PI) * 0.45 * k));
     if (trial.drakeDown && dragon.visible) {
       trial.fallT = (trial.fallT || 0) + dt;
       dragon.position.y = -trial.fallT * 1.6;

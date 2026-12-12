@@ -6,6 +6,7 @@ import { glowTexture } from '../world/geo.js';
 import { makeEnemy } from '../world/enemies.js';
 import { stats, currentRelic, currentSpell } from './build.js';
 import { textSprite } from '../world/effects.js';
+import * as sfx from './sfx.js';
 
 const PR = 0.35; // player radius
 // every spawned enemy is tougher and a little quicker than its base stats
@@ -88,6 +89,7 @@ export class Combat {
     const a = this.s.attack;
     this.cd = a.cd / (this.frenzyT > 0 ? 1.6 : 1); // Ember Spice: 60% faster
     this.player.strike(a.style);
+    sfx.swing(a.style);
     // heavy weapons land at the bottom of the swing; the rest hit at once
     if (a.windup) this.later.push({ t: a.windup, a, quiet: true });
     else this.strike(a, true);
@@ -96,7 +98,10 @@ export class Combat {
   }
 
   strike(a, quiet = false) {
-    if (!quiet) this.player.strike(a.style);
+    if (!quiet) {
+      this.player.strike(a.style);
+      sfx.swing(a.style);
+    }
     const p = this.player.obj.position;
     const f = this.facing();
     if (a.kind === 'melee') {
@@ -111,6 +116,7 @@ export class Combat {
       }
     } else if (a.kind === 'slam') {
       this.ringFx(p, a.range, a.color);
+      sfx.slam();
       this.shake = Math.max(this.shake, 0.25);
       for (const e of this.enemies) {
         const dx = e.x - p.x;
@@ -213,6 +219,7 @@ export class Combat {
     const f = this.facing();
     this.spellCd = sp.cd;
     this.player.strike('cast');
+    sfx.spell();
     const live = () => this.enemies.filter((e) => !e.dead && !e.untouchable);
     if (sp.key === 'arc') {
       // chain lightning: nearest enemy ahead, then the nearest to that, up to four
@@ -411,6 +418,7 @@ export class Combat {
     this.player.heading = Math.atan2(d.x, d.z);
     this.player.obj.rotation.y = this.player.heading;
     this.bursts.emit(this.player.x, 0.4, this.player.z, 0xc8d8ff, 10, 2);
+    sfx.dash();
   }
 
   hurt(dmg, fromX, fromZ) {
@@ -419,6 +427,7 @@ export class Combat {
       // Scholar's Ward soaks the blow
       this.ward.hits--;
       this.invuln = 0.5;
+      sfx.ward();
       this.bursts.emit(this.player.obj.position.x, 1, this.player.obj.position.z, 0xf0d890, 16, 3);
       if (this.ward.hits <= 0) this.ward.t = 0;
       return;
@@ -427,6 +436,7 @@ export class Combat {
       // the Duelist's Mirror turns the blow aside
       this.parryT = 0;
       this.invuln = 0.5;
+      sfx.parry();
       this.pulse(this.player.obj.position, 2.8, 1, 2, 0x9fd4ff);
       return;
     }
@@ -448,15 +458,18 @@ export class Combat {
       this.invuln = 1.6;
       this.bursts.emit(p.x, 1, p.z, 0xffe08a, 30, 4);
     }
+    if (this.hp > 0) sfx.playerHurt();
     this.on.onHurt?.(this.hp, this.s.maxHp);
     if (this.hp <= 0) {
       this.dead = true;
       this.player.obj.visible = true;
+      sfx.playerDeath();
       this.on.onDeath?.();
     }
   }
 
   heal(n) {
+    if (this.hp < this.s.maxHp) sfx.heal();
     this.hp = Math.min(this.s.maxHp, this.hp + n);
     this.on.onHurt?.(this.hp, this.s.maxHp);
   }
@@ -549,6 +562,7 @@ export class Combat {
       if (r === false) return;
       if (typeof r === 'number') d = r;
     }
+    sfx.enemyHit(crit);
     if (e.dummy) {
       e.flash = 0.12;
       e.hitT = 0.6;
@@ -574,8 +588,18 @@ export class Combat {
     }
     if (e.hp <= 0) {
       e.dead = true;
+      sfx.enemyDeath();
       this.bursts.emit(e.x, 0.5, e.z, e.color, 26, 4);
       if (!e.keepBody) this.scene.remove(e.obj);
+      else {
+        // a body that stays (the bosses) mustn't stay frozen in the white hit flash:
+        // dead enemies are skipped by update(), so the flash would never fade
+        e.flash = 0;
+        for (const m of e.mats || []) {
+          if (e.baseEm) m.emissive.copy(e.baseEm);
+          else m.emissive.setScalar(0);
+        }
+      }
       if (this.s.killHeal && Math.random() < this.s.killHeal && this.hp < this.s.maxHp) this.heal(1);
       this.on.onKill?.(e);
     }
@@ -593,6 +617,7 @@ export class Combat {
 
   // ---------------- projectiles ----------------
   fire(p, dir, a, owner) {
+    if (owner !== 'player') sfx.enemyShot();
     const mesh = new THREE.Mesh(
       owner !== 'player'
         ? a.shape === 'skull'
@@ -635,7 +660,7 @@ export class Combat {
       mesh.rotation.y = Math.atan2(dir.x, dir.z);
     }
     this.scene.add(mesh);
-    this.shots.push({ mesh, vx: dir.x * a.speed, vz: dir.z * a.speed, speed: a.speed, life: a.range / a.speed, dmg: a.dmg, owner, pierce: a.pierce || 0, homing: a.homing, hitSet: new Set(), boomerang: a.boomerang, out: a.range / a.speed, spin: a.shape === 'star' || a.kind === 'chakram', face: a.shape === 'skull', splash: a.splash, color: a.color });
+    this.shots.push({ mesh, vx: dir.x * a.speed, vz: dir.z * a.speed, speed: a.speed, life: a.range / a.speed, dmg: a.dmg, owner, pierce: a.pierce || 0, homing: a.homing, seeker: a.seeker, hitSet: new Set(), boomerang: a.boomerang, out: a.range / a.speed, spin: a.shape === 'star' || a.kind === 'chakram', face: a.shape === 'skull', splash: a.splash, color: a.color });
     if (a.boomerang) this.shots.at(-1).life = 6;
   }
 
@@ -938,10 +963,10 @@ export class Combat {
             best = e;
           }
         }
-        if (best && bd < 7) {
+        if (best && (bd < 7 || s.seeker)) {
           const tx = (best.x - s.mesh.position.x) / bd;
           const tz = (best.z - s.mesh.position.z) / bd;
-          const k = Math.min(1, dt * 5);
+          const k = Math.min(1, dt * (s.seeker ? 14 : 5));
           s.vx += (tx * s.speed - s.vx) * k;
           s.vz += (tz * s.speed - s.vz) * k;
         }

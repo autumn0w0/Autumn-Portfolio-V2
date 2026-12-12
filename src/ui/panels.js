@@ -426,6 +426,7 @@ export function settingsHTML() {
       </select></label>
     <label><span>Ambient motion (ash, mist)</span><input type="checkbox" data-set="motion" ${s.motion ? 'checked' : ''}></label>
     <label><span>Music volume</span><input type="range" min="0" max="1" step="0.05" data-set="music" value="${s.music ?? 0.5}"></label>
+    <label><span>Sound effects volume</span><input type="range" min="0" max="1" step="0.05" data-set="sfx" value="${s.sfx ?? 0.6}"></label>
     <p class="muted small">Graphics changes apply after a reload.</p>
     <details class="music-credits"><summary class="muted small">Music credits</summary>
       <ul class="muted small">${MUSIC_CREDITS.map(([t, a, l]) => `<li>“${t}” by ${a} (${l}), via OpenGameArt.org</li>`).join('')}</ul>
